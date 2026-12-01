@@ -1,0 +1,99 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const Data = require('../js/data.js');
+const Engine = require('../js/engine.js');
+
+test('combinationsCount et computeBetCost calculent correctement les paris LONATO', () => {
+  assert.equal(Engine.combinationsCount(5, 2), 10);
+  assert.equal(Engine.combinationsCount(6, 3), 20);
+
+  const perm2 = Engine.computeBetCost('perm2', 6, 100);
+  assert.equal(perm2.lines, 15);
+  assert.equal(perm2.totalCost, 1500);
+
+  const banker = Engine.computeBetCost('banker', 5, 200);
+  assert.equal(banker.lines, 4);
+  assert.equal(banker.totalCost, 800);
+});
+
+test('computeStatistics calcule fréquences, retards et paires sur 1..90', () => {
+  const stats = Engine.computeStatistics(Data.DEMO_DRAWS);
+  assert.equal(stats.totalDraws, 20);
+  assert.equal(stats.ballStats.length, 90);
+  assert.ok(stats.hotTop[0].count >= 1);
+  assert.ok(stats.coldTop[0].gap >= 0);
+  assert.ok(stats.topPairs.length > 0);
+});
+
+test('generateSelection respecte les contraintes (plage 1..90, inclus, exclus, Banker)', () => {
+  const res = Engine.generateSelection(Data.DEMO_DRAWS, {
+    modeId: 'banker',
+    count: 5,
+    strategy: 'balanced',
+    includeNumbers: [42],
+    excludeNumbers: [7, 23]
+  });
+
+  assert.equal(res.numbers.length, 5);
+  assert.equal(res.numbers[0], 42);
+  assert.equal(res.bankerNumber, 42);
+  assert.ok(!res.numbers.includes(7));
+  assert.ok(!res.numbers.includes(23));
+  assert.equal(new Set(res.numbers).size, 5);
+  res.numbers.forEach((n) => {
+    assert.ok(n >= 1 && n <= 90);
+  });
+});
+
+test('generateSelection fonctionne même avec un historique vide', () => {
+  const res = Engine.generateSelection([], { modeId: 'nap5', strategy: 'balanced' });
+  assert.equal(res.numbers.length, 5);
+  assert.equal(new Set(res.numbers).size, 5);
+});
+
+test('verifyTicket vérifie correctement NAP, Perm2 et Banker', () => {
+  const official = [7, 23, 42, 68, 84];
+
+  const nap2Win = Engine.verifyTicket({ modeId: 'nap2', numbers: [7, 42] }, official);
+  assert.equal(nap2Win.won, true);
+
+  const permWin = Engine.verifyTicket({ modeId: 'perm2', numbers: [1, 7, 23, 42, 90] }, official);
+  assert.equal(permWin.won, true);
+  assert.match(permWin.statusText, /3 paire/);
+
+  const bankerLose = Engine.verifyTicket({ modeId: 'banker', bankerNumber: 10, numbers: [10, 7, 23, 42] }, official);
+  assert.equal(bankerLose.won, false);
+});
+
+test('parseImportedDraws et handleAgentMessage fonctionnent correctement', () => {
+  const imported = Engine.parseImportedDraws('2026-12-01;Loto Cash;18h00;5 18 33 61 88\n12, 24, 36, 48, 60');
+  assert.equal(imported.length, 2);
+  assert.equal(imported[0].game, 'Loto Cash');
+  assert.deepEqual(imported[0].numbers, [5, 18, 33, 61, 88]);
+
+  const chatRes = Engine.handleAgentMessage('Donne-moi une perm de 6 numéros chauds avec le 42', Data.DEMO_DRAWS);
+  assert.equal(chatRes.type, 'generation');
+  assert.equal(chatRes.selection.modeId, 'perm2');
+  assert.equal(chatRes.selection.numbers.length, 6);
+  assert.ok(chatRes.selection.numbers.includes(42));
+});
+
+test('filtrage par jour de la semaine fonctionne dans computeStatistics, generateSelection et chat', () => {
+  // 2026-11-24 et 2026-11-17 sont des mardis (dayIndex = 2)
+  assert.equal(Engine.getDayOfWeekIndex('2026-11-24'), 2);
+  const tuesdayStats = Engine.computeStatistics(Data.DEMO_DRAWS, 'all', '2');
+  assert.equal(tuesdayStats.totalDraws, 2);
+
+  const genTue = Engine.generateSelection(Data.DEMO_DRAWS, {
+    modeId: 'nap2',
+    dayFilter: '2',
+    gameName: 'Loto Benz'
+  });
+  assert.equal(genTue.dayFilter, '2');
+  assert.match(genTue.reasoning[0], /Mardi/);
+
+  const chatTue = Engine.handleAgentMessage('Tire-moi un Two Sure pour mardi', Data.DEMO_DRAWS);
+  assert.equal(chatTue.selection.dayFilter, '2');
+  assert.equal(chatTue.selection.game, 'Loto Benz');
+});

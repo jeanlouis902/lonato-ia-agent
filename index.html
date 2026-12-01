@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1411" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LONATO IA · Agent Loto 5/90 Togo</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">5/90</div>
+        <div>
+          <h1>LONATO IA <span class="badge-tg">TOGO</span></h1>
+          <p class="brand-sub">Assistant intelligent &amp; analyse statistique 5/90</p>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span id="dbStatusBadge" class="status-pill">Chargement…</span>
+      </div>
+    </header>
+
+    <div class="disclaimer-banner" role="note">
+      <strong>Jeu responsable :</strong> Les tirages officiels de la LONATO sont aléatoires et indépendants. Aucune intelligence artificielle ne peut prédire ou garantir des numéros gagnants. Cet outil vous aide à analyser votre historique local et à structurer vos paris (NAP, Permutations, Banker, Turbo).
+    </div>
+
+    <nav class="main-nav" aria-label="Navigation principale">
+      <button class="nav-btn active" data-tab="generator">🎯 Générateur IA</button>
+      <button class="nav-btn" data-tab="chat">🤖 Agent Chat</button>
+      <button class="nav-btn" data-tab="stats">📊 Stats 1–90</button>
+      <button class="nav-btn" data-tab="history">🗂️ Historique</button>
+      <button class="nav-btn" data-tab="tickets">🎟️ Mes Tickets <span id="ticketsCountBadge" class="mini-badge">0</span></button>
+    </nav>
+
+    <main class="main-content">
+      <!-- ONGLET 1 : GÉNÉRATEUR IA -->
+      <section id="tab-generator" class="tab-panel active">
+        <div class="grid-2col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Paramètres du tirage IA</h2>
+              <span class="chip">Hors-ligne 100 %</span>
+            </div>
+
+            <div class="day-picker-section">
+              <div class="day-picker-header">
+                <label>Jour du tirage (LONATO)</label>
+                <span id="selectedDayInfo" class="chip">Tous les jours</span>
+              </div>
+              <div id="daySelector" class="day-selector" role="group" aria-label="Choisir un jour de la semaine"></div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="genGame">Jeu LONATO ciblé</label>
+                <select id="genGame"></select>
+              </div>
+
+              <div class="form-group">
+                <label for="genMode">Type de pari (5/90)</label>
+                <select id="genMode"></select>
+                <small id="genModeDesc" class="field-hint"></small>
+              </div>
+
+              <div class="form-group" id="countGroup">
+                <label for="genCount">Nombre de boules à tirer : <strong id="genCountVal">5</strong></label>
+                <input type="range" id="genCount" min="3" max="12" value="5" />
+              </div>
+
+              <div class="form-group">
+                <label for="genStake">Mise de base par ligne (FCFA)</label>
+                <input type="number" id="genStake" min="100" step="50" value="100" />
+              </div>
+
+              <div class="form-group full-width">
+                <label for="genStrategy">Stratégie de l’Agent IA</label>
+                <select id="genStrategy"></select>
+                <small id="genStrategyDesc" class="field-hint"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="genInclude">Numéros obligatoires / Banker (1–90)</label>
+                <input type="text" id="genInclude" placeholder="Ex : 7, 42" />
+              </div>
+
+              <div class="form-group">
+                <label for="genExclude">Numéros à exclure (1–90)</label>
+                <input type="text" id="genExclude" placeholder="Ex : 13, 88" />
+              </div>
+            </div>
+
+            <div class="options-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="optParity" checked />
+                Équilibrer Pairs / Impairs
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="optDecades" checked />
+                Répartir les dizaines
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="optConsecutive" />
+                Éviter les suites consécutives
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="optFilterByGame" />
+                Analyser uniquement ce jeu
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="optFilterByDay" />
+                Analyser uniquement ce jour
+              </label>
+            </div>
+
+            <div class="cost-preview" id="costPreview">
+              <span>Combinaisons : <strong id="previewLines">1</strong></span>
+              <span>Coût estimé : <strong id="previewCost">100 FCFA</strong></span>
+            </div>
+
+            <div class="actions-row">
+              <button id="btnGenerateOne" class="btn btn-primary">✨ Tirer mes numéros</button>
+              <button id="btnGenerateBatch" class="btn btn-secondary">🎲 3 propositions</button>
+            </div>
+
+            <div class="manual-day-box" id="manualDayBox">
+              <div class="manual-day-header">
+                <div>
+                  <strong id="manualDayTitle">Mes boules choisies (Semaine / Jour)</strong>
+                  <p class="field-hint" id="manualDaySubtitle">Sélectionnez vos propres numéros pour ce jour</p>
+                </div>
+                <button type="button" id="btnToggleManualGrid" class="btn btn-ghost btn-sm">🔢 Grille 1–90</button>
+              </div>
+              <div id="manualDayBalls" class="manual-day-balls"></div>
+              <div id="manualBallGrid" class="manual-ball-grid hidden"></div>
+              <div class="actions-row" style="margin-top:0.6rem;">
+                <button type="button" id="btnUseDayPicksInAi" class="btn btn-secondary btn-sm">📌 Mettre en obligatoires</button>
+                <button type="button" id="btnSaveDayPicksTicket" class="btn btn-ghost btn-sm">🎟️ Jouer ces boules</button>
+                <button type="button" id="btnClearDayPicks" class="btn btn-danger-ghost btn-sm">🗑️ Vider</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card results-card">
+            <div class="card-header">
+              <h2>Sélection de l’Agent IA</h2>
+              <button id="btnCopyLast" class="btn btn-ghost btn-sm" disabled>📋 Copier</button>
+            </div>
+
+            <div id="generatorResults" class="results-list">
+              <div class="empty-state">
+                <p>Configurez votre pari LONATO à gauche et cliquez sur <strong>Tirer mes numéros</strong>.</p>
+                <p class="muted">L’Agent IA analysera votre historique local et justifiera chaque boule sélectionnée.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONGLET 2 : AGENT CHAT -->
+      <section id="tab-chat" class="tab-panel">
+        <div class="card chat-card">
+          <div class="card-header">
+            <div>
+              <h2>Assistant IA LotoMind TG</h2>
+              <p class="muted">Demandez des combinaisons ou une analyse en français naturel</p>
+            </div>
+            <button id="btnToggleApiSettings" class="btn btn-ghost btn-sm">⚙️ Option IA en ligne</button>
+          </div>
+
+          <div id="apiSettingsPanel" class="api-panel hidden">
+            <p class="field-hint">
+              L’assistant fonctionne <strong>100 % hors-ligne</strong> par défaut grâce au moteur local. Vous pouvez facultativement ajouter une clé API Gemini (stockée uniquement dans votre navigateur) pour obtenir des commentaires rédigés par Gemini en plus des calculs locaux.
+            </p>
+            <div class="api-row">
+              <input type="password" id="geminiApiKeyInput" placeholder="Clé API Gemini optionnelle (AIza...)" />
+              <button id="btnSaveApiKey" class="btn btn-secondary btn-sm">Enregistrer</button>
+              <button id="btnClearApiKey" class="btn btn-ghost btn-sm">Effacer</button>
+            </div>
+            <small id="apiKeyStatus" class="field-hint"></small>
+          </div>
+
+          <div class="quick-prompts">
+            <button class="prompt-chip" data-prompt="Tire-moi un Two Sure équilibré">🎯 Two Sure équilibré</button>
+            <button class="prompt-chip" data-prompt="Génère une permutation de 6 numéros chauds">🔥 Perm 6 chauds</button>
+            <button class="prompt-chip" data-prompt="Donne-moi un Banker avec le 42 et 4 supports">📌 Banker 42 + 4</button>
+            <button class="prompt-chip" data-prompt="Quels sont les numéros en retard ?">⏳ Numéros en retard</button>
+            <button class="prompt-chip" data-prompt="Quelles paires sortent le plus souvent ensemble ?">🤝 Top Paires</button>
+          </div>
+
+          <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+
+          <form id="chatForm" class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Ex : Tire-moi un NAP 3 avec le 7 ou une perm de 5 numéros…" autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Envoyer</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ONGLET 3 : STATISTIQUES 1-90 -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Tableau de bord statistique (Boules 1 à 90)</h2>
+              <p class="muted" id="statsSubtitle">Analyse de votre base locale</p>
+            </div>
+            <div class="inline-filter">
+              <label for="statsDayFilter">Jour :</label>
+              <select id="statsDayFilter"></select>
+              <label for="statsGameFilter">Jeu :</label>
+              <select id="statsGameFilter"></select>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="statsKpis"></div>
+
+          <div class="heatmap-section">
+            <div class="section-title-row">
+              <h3>Grille thermique 1–90 (cliquez sur une boule pour l’inspecter)</h3>
+              <div class="legend">
+                <span class="legend-item"><i class="dot cold"></i> Froid / Retard</span>
+                <span class="legend-item"><i class="dot warm"></i> Moyen</span>
+                <span class="legend-item"><i class="dot hot"></i> Chaud</span>
+              </div>
+            </div>
+            <div id="heatmapGrid" class="heatmap-grid"></div>
+            <div id="ballInspector" class="ball-inspector hidden"></div>
+          </div>
+
+          <div class="stats-columns">
+            <div class="subcard">
+              <h3>🔥 Top 10 Numéros Chauds</h3>
+              <div id="hotList" class="ranking-list"></div>
+            </div>
+            <div class="subcard">
+              <h3>⏳ Top 10 Plus Gros Retards</h3>
+              <div id="coldList" class="ranking-list"></div>
+            </div>
+            <div class="subcard">
+              <h3>🤝 Meilleures Paires (Two Sure)</h3>
+              <div id="pairsList" class="ranking-list"></div>
+            </div>
+          </div>
+
+          <div class="subcard" style="margin-top: 1rem;">
+            <h3>📈 Répartition par dizaines (1–10 à 81–90)</h3>
+            <div id="decadesBars" class="decades-bars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONGLET 4 : HISTORIQUE DES TIRAGES -->
+      <section id="tab-history" class="tab-panel">
+        <div class="grid-2col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Ajouter un tirage officiel LONATO</h2>
+            </div>
+
+            <form id="addDrawForm" class="form-grid">
+              <div class="form-group">
+                <label for="drawDate">Date</label>
+                <input type="date" id="drawDate" required />
+              </div>
+              <div class="form-group">
+                <label for="drawGame">Jeu LONATO</label>
+                <select id="drawGame"></select>
+              </div>
+              <div class="form-group">
+                <label for="drawSlot">Heure du tirage</label>
+                <select id="drawSlot">
+                  <option value="09h00">09h00</option>
+                  <option value="13h00">13h00</option>
+                  <option value="18h00" selected>18h00</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="drawBonus">Bonus (optionnel)</label>
+                <input type="number" id="drawBonus" min="1" max="90" placeholder="1–90" />
+              </div>
+              <div class="form-group full-width">
+                <label for="drawNumbers">Les 5 boules gagnantes (séparées par espace ou virgule)</label>
+                <input type="text" id="drawNumbers" placeholder="Ex : 7 23 42 68 84" required />
+              </div>
+              <div class="form-group full-width">
+                <button type="submit" class="btn btn-primary">➕ Enregistrer ce tirage</button>
+              </div>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Import rapide (texte ou CSV)</h3>
+            <p class="field-hint">Collez une ou plusieurs lignes (ex : <code>2026-12-01;Loto Benz;18h00;5 14 32 61 88</code> ou juste 5 numéros par ligne).</p>
+            <textarea id="importTextArea" rows="4" placeholder="2026-12-01;Loto Benz;18h00;5 14 32 61 88&#10;2026-11-30;Loto Cash;18h00;11 27 44 63 79"></textarea>
+            <div class="actions-row" style="margin-top: 0.65rem;">
+              <button id="btnImportText" class="btn btn-secondary btn-sm">📥 Importer le texte</button>
+              <label class="btn btn-ghost btn-sm file-btn">
+                📄 Fichier CSV / JSON
+                <input type="file" id="importFileInput" accept=".csv,.json,.txt" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Base locale des tirages (<span id="historyCount">0</span>)</h2>
+              <div class="btn-group">
+                <button id="btnExportCsv" class="btn btn-ghost btn-sm">⬇️ CSV</button>
+                <button id="btnExportJson" class="btn btn-ghost btn-sm">⬇️ JSON</button>
+              </div>
+            </div>
+
+            <div class="actions-row" style="margin-bottom: 0.85rem;">
+              <button id="btnLoadDemo" class="btn btn-ghost btn-sm">🔄 Charger démo (20)</button>
+              <button id="btnClearHistory" class="btn btn-danger-ghost btn-sm">🗑️ Tout vider</button>
+            </div>
+
+            <div id="historyList" class="history-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONGLET 5 : MES TICKETS & VÉRIFICATEUR -->
+      <section id="tab-tickets" class="tab-panel">
+        <div class="grid-2col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Vérificateur de tirage officiel</h2>
+            </div>
+            <p class="field-hint">Sélectionnez un tirage enregistré ou saisissez les 5 boules officielles pour vérifier instantanément vos tickets.</p>
+
+            <div class="form-group">
+              <label for="verifyDrawSelect">Choisir depuis l’historique</label>
+              <select id="verifyDrawSelect"></select>
+            </div>
+
+            <div class="form-group" style="margin-top: 0.75rem;">
+              <label for="verifyManualNumbers">Ou saisir 5 boules officielles (1–90)</label>
+              <div class="api-row">
+                <input type="text" id="verifyManualNumbers" placeholder="Ex : 7 23 42 68 84" />
+                <button id="btnRunVerify" class="btn btn-primary btn-sm">🔍 Vérifier</button>
+              </div>
+            </div>
+
+            <div id="verifyBanner" class="verify-banner hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Tickets enregistrés (<span id="ticketsTotalCount">0</span>)</h2>
+              <button id="btnClearTickets" class="btn btn-danger-ghost btn-sm">🗑️ Vider</button>
+            </div>
+            <div id="ticketsList" class="tickets-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
