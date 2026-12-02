@@ -34,9 +34,7 @@
     <nav class="main-nav" aria-label="Navigation principale">
       <button class="nav-btn active" data-tab="generator">🎯 Générateur IA</button>
       <button class="nav-btn" data-tab="chat">🤖 Agent Chat</button>
-      <button class="nav-btn" data-tab="stats">📊 Stats 1–90</button>
       <button class="nav-btn" data-tab="history">🗂️ Historique</button>
-      <button class="nav-btn" data-tab="tickets">🎟️ Mes Tickets <span id="ticketsCountBadge" class="mini-badge">0</span></button>
     </nav>
 
     <main class="main-content">
@@ -141,7 +139,6 @@
               <div id="manualBallGrid" class="manual-ball-grid hidden"></div>
               <div class="actions-row" style="margin-top:0.6rem;">
                 <button type="button" id="btnUseDayPicksInAi" class="btn btn-secondary btn-sm">📌 Mettre en obligatoires</button>
-                <button type="button" id="btnSaveDayPicksTicket" class="btn btn-ghost btn-sm">🎟️ Jouer ces boules</button>
                 <button type="button" id="btnClearDayPicks" class="btn btn-danger-ghost btn-sm">🗑️ Vider</button>
               </div>
             </div>
@@ -203,60 +200,7 @@
         </div>
       </section>
 
-      <!-- ONGLET 3 : STATISTIQUES 1-90 -->
-      <section id="tab-stats" class="tab-panel">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2>Tableau de bord statistique (Boules 1 à 90)</h2>
-              <p class="muted" id="statsSubtitle">Analyse de votre base locale</p>
-            </div>
-            <div class="inline-filter">
-              <label for="statsDayFilter">Jour :</label>
-              <select id="statsDayFilter"></select>
-              <label for="statsGameFilter">Jeu :</label>
-              <select id="statsGameFilter"></select>
-            </div>
-          </div>
-
-          <div class="kpi-grid" id="statsKpis"></div>
-
-          <div class="heatmap-section">
-            <div class="section-title-row">
-              <h3>Grille thermique 1–90 (cliquez sur une boule pour l’inspecter)</h3>
-              <div class="legend">
-                <span class="legend-item"><i class="dot cold"></i> Froid / Retard</span>
-                <span class="legend-item"><i class="dot warm"></i> Moyen</span>
-                <span class="legend-item"><i class="dot hot"></i> Chaud</span>
-              </div>
-            </div>
-            <div id="heatmapGrid" class="heatmap-grid"></div>
-            <div id="ballInspector" class="ball-inspector hidden"></div>
-          </div>
-
-          <div class="stats-columns">
-            <div class="subcard">
-              <h3>🔥 Top 10 Numéros Chauds</h3>
-              <div id="hotList" class="ranking-list"></div>
-            </div>
-            <div class="subcard">
-              <h3>⏳ Top 10 Plus Gros Retards</h3>
-              <div id="coldList" class="ranking-list"></div>
-            </div>
-            <div class="subcard">
-              <h3>🤝 Meilleures Paires (Two Sure)</h3>
-              <div id="pairsList" class="ranking-list"></div>
-            </div>
-          </div>
-
-          <div class="subcard" style="margin-top: 1rem;">
-            <h3>📈 Répartition par dizaines (1–10 à 81–90)</h3>
-            <div id="decadesBars" class="decades-bars"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ONGLET 4 : HISTORIQUE DES TIRAGES -->
+      <!-- ONGLET 3 : HISTORIQUE DES TIRAGES -->
       <section id="tab-history" class="tab-panel">
         <div class="grid-2col">
           <div class="card">
@@ -323,41 +267,6 @@
             </div>
 
             <div id="historyList" class="history-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ONGLET 5 : MES TICKETS & VÉRIFICATEUR -->
-      <section id="tab-tickets" class="tab-panel">
-        <div class="grid-2col">
-          <div class="card">
-            <div class="card-header">
-              <h2>Vérificateur de tirage officiel</h2>
-            </div>
-            <p class="field-hint">Sélectionnez un tirage enregistré ou saisissez les 5 boules officielles pour vérifier instantanément vos tickets.</p>
-
-            <div class="form-group">
-              <label for="verifyDrawSelect">Choisir depuis l’historique</label>
-              <select id="verifyDrawSelect"></select>
-            </div>
-
-            <div class="form-group" style="margin-top: 0.75rem;">
-              <label for="verifyManualNumbers">Ou saisir 5 boules officielles (1–90)</label>
-              <div class="api-row">
-                <input type="text" id="verifyManualNumbers" placeholder="Ex : 7 23 42 68 84" />
-                <button id="btnRunVerify" class="btn btn-primary btn-sm">🔍 Vérifier</button>
-              </div>
-            </div>
-
-            <div id="verifyBanner" class="verify-banner hidden"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2>Tickets enregistrés (<span id="ticketsTotalCount">0</span>)</h2>
-              <button id="btnClearTickets" class="btn btn-danger-ghost btn-sm">🗑️ Vider</button>
-            </div>
-            <div id="ticketsList" class="tickets-list"></div>
           </div>
         </div>
       </section>

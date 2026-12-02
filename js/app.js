@@ -5,18 +5,14 @@
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
-  const STORAGE_TICKETS = 'lonato_ia_tickets_v1';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
 
   const state = {
     draws: [],
-    tickets: [],
     dayPicks: {},
     selectedDay: String(new Date().getDay()),
-    lastResults: [],
-    verifyNumbers: null,
-    selectedInspectBall: null
+    lastResults: []
   };
 
   function $(id) {
@@ -55,13 +51,6 @@
     }
 
     try {
-      const savedTickets = localStorage.getItem(STORAGE_TICKETS);
-      state.tickets = savedTickets ? JSON.parse(savedTickets) : [];
-    } catch {
-      state.tickets = [];
-    }
-
-    try {
       const savedPicks = localStorage.getItem(STORAGE_DAY_PICKS);
       state.dayPicks = savedPicks ? JSON.parse(savedPicks) : {};
     } catch {
@@ -71,10 +60,6 @@
 
   function saveDraws() {
     localStorage.setItem(STORAGE_DRAWS, JSON.stringify(state.draws));
-  }
-
-  function saveTickets() {
-    localStorage.setItem(STORAGE_TICKETS, JSON.stringify(state.tickets));
   }
 
   function saveDayPicks() {
@@ -131,27 +116,17 @@
       badge.classList.add('is-real');
     }
 
-    $('ticketsCountBadge').textContent = String(state.tickets.length);
-    $('ticketsTotalCount').textContent = String(state.tickets.length);
     $('historyCount').textContent = String(total);
   }
 
   function populateSelects() {
     const genGame = $('genGame');
     const drawGame = $('drawGame');
-    const statsGame = $('statsGameFilter');
 
     genGame.innerHTML = `<option value="all">Tous les tirages LONATO (5/90)</option>` +
       LONATO_GAMES.map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)} (${escapeHtml(g.schedule)})</option>`).join('');
 
     drawGame.innerHTML = LONATO_GAMES.map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join('');
-
-    statsGame.innerHTML = `<option value="all">Tous les jeux</option>` +
-      LONATO_GAMES.map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join('');
-
-    const statsDay = $('statsDayFilter');
-    statsDay.innerHTML = `<option value="all">Tous les jours</option>` +
-      DAYS_OF_WEEK.map((d) => `<option value="${d.dayIndex}">${escapeHtml(d.name)} (${escapeHtml(d.defaultGame)})</option>`).join('');
 
     const genMode = $('genMode');
     genMode.innerHTML = Object.values(BET_MODES)
@@ -313,22 +288,13 @@
     renderGeneratorResults();
   }
 
-  function saveResultAsTicket(selection) {
-    const ticket = {
-      id: `tkt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      createdAt: new Date().toISOString(),
-      game: selection.game,
-      modeId: selection.modeId,
-      modeLabel: selection.modeLabel,
-      numbers: selection.numbers,
-      bankerNumber: selection.bankerNumber,
-      betCost: selection.betCost
-    };
-    state.tickets.unshift(ticket);
-    saveTickets();
-    updateGlobalBadges();
-    renderTickets();
-    showToast('Ticket enregistré dans "Mes Tickets" !');
+  async function copySelectionText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Numéros copiés dans le presse-papiers !');
+    } catch {
+      showToast('Copie impossible : sélectionnez le texte manuellement.');
+    }
   }
 
   function renderGeneratorResults() {
@@ -354,17 +320,17 @@
             ${balls}
             <ul class="reasoning-list">${reasons}</ul>
             <div class="actions-row" style="margin-top:0.5rem;">
-              <button class="btn btn-secondary btn-sm" data-save-idx="${idx}">🎟️ Enregistrer ce ticket</button>
+              <button class="btn btn-ghost btn-sm" data-copy-idx="${idx}">📋 Copier ces numéros</button>
             </div>
           </div>
         `;
       })
       .join('');
 
-    container.querySelectorAll('[data-save-idx]').forEach((btn) => {
+    container.querySelectorAll('[data-copy-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const item = state.lastResults[Number(btn.dataset.saveIdx)];
-        if (item) saveResultAsTicket(item);
+        const item = state.lastResults[Number(btn.dataset.copyIdx)];
+        if (item) copySelectionText(`${item.modeLabel} : ${item.numbers.join(' - ')}`);
       });
     });
   }
@@ -379,11 +345,11 @@
     if (selection) {
       const wrap = document.createElement('div');
       wrap.innerHTML = renderBallsHtml(selection.numbers, { bankerNumber: selection.bankerNumber, small: true });
-      const saveBtn = document.createElement('button');
-      saveBtn.className = 'btn btn-secondary btn-sm';
-      saveBtn.textContent = '🎟️ Enregistrer ce ticket';
-      saveBtn.addEventListener('click', () => saveResultAsTicket(selection));
-      wrap.appendChild(saveBtn);
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'btn btn-ghost btn-sm';
+      copyBtn.textContent = '📋 Copier ces numéros';
+      copyBtn.addEventListener('click', () => copySelectionText(`${selection.modeLabel} : ${selection.numbers.join(' - ')}`));
+      wrap.appendChild(copyBtn);
       div.appendChild(wrap);
     }
 
@@ -432,123 +398,13 @@
     appendChatMessage('bot', localResult.reply, localResult.selection || null);
   }
 
-  // ==================== STATISTIQUES ====================
-  function renderStatistics() {
-    const gameFilter = $('statsGameFilter').value || 'all';
-    const dayFilter = $('statsDayFilter').value || 'all';
-    const stats = Engine.computeStatistics(state.draws, gameFilter, dayFilter);
-
-    const dayInfo = DAYS_OF_WEEK.find((d) => String(d.dayIndex) === String(dayFilter));
-    const scopeParts = [
-      dayInfo ? dayInfo.name : 'tous les jours',
-      gameFilter === 'all' ? 'tous les jeux' : gameFilter
-    ];
-
-    $('statsSubtitle').textContent = stats.totalDraws > 0
-      ? `Analyse calculée sur ${stats.totalDraws} tirage(s) (${scopeParts.join(' · ')})`
-      : `Aucun tirage disponible pour ce filtre (${scopeParts.join(' · ')}).`;
-
-    const evenPct = Math.round(stats.evenRatio * 100);
-    $('statsKpis').innerHTML = `
-      <div class="kpi-box"><div class="kpi-label">Tirages analysés</div><div class="kpi-value">${stats.totalDraws}</div></div>
-      <div class="kpi-box"><div class="kpi-label">Somme moyenne (5 boules)</div><div class="kpi-value">${stats.avgDrawSum}</div></div>
-      <div class="kpi-box"><div class="kpi-label">Parité Pairs / Impairs</div><div class="kpi-value">${evenPct}% / ${100 - evenPct}%</div></div>
-      <div class="kpi-box"><div class="kpi-label">N° le plus chaud</div><div class="kpi-value">${stats.totalDraws > 0 ? `#${stats.hotTop[0].number} (${stats.hotTop[0].count}×)` : '—'}</div></div>
-    `;
-
-    const grid = $('heatmapGrid');
-    grid.innerHTML = stats.ballStats
-      .map((b) => {
-        const heat = b.weightedScore;
-        let bg = 'rgba(56, 189, 248, 0.14)';
-        let border = 'rgba(56, 189, 248, 0.35)';
-        if (heat >= 0.65) {
-          bg = 'rgba(239, 68, 68, 0.25)';
-          border = 'rgba(239, 68, 68, 0.6)';
-        } else if (heat >= 0.33) {
-          bg = 'rgba(245, 158, 11, 0.2)';
-          border = 'rgba(245, 158, 11, 0.48)';
-        }
-        return `<button class="heat-cell" data-ball="${b.number}" style="background:${bg};border-color:${border};">
-          <span class="heat-num">${b.number}</span>
-          <span class="heat-cnt">${b.count}×</span>
-        </button>`;
-      })
-      .join('');
-
-    grid.querySelectorAll('[data-ball]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const num = Number(btn.dataset.ball);
-        const stat = stats.ballStats[num - 1];
-        renderBallInspector(stat);
-      });
-    });
-
-    $('hotList').innerHTML = stats.hotTop.slice(0, 10)
-      .map((b, i) => `<div class="rank-row"><span>${i + 1}. Boule <strong>#${b.number}</strong></span><span>${b.count} sortie(s) · ${b.rate}%</span></div>`)
-      .join('');
-
-    $('coldList').innerHTML = stats.coldTop.slice(0, 10)
-      .map((b, i) => `<div class="rank-row"><span>${i + 1}. Boule <strong>#${b.number}</strong></span><span>Écart : ${b.gap} tirage(s)</span></div>`)
-      .join('');
-
-    $('pairsList').innerHTML = stats.topPairs.length
-      ? stats.topPairs.slice(0, 10)
-          .map((p, i) => `<div class="rank-row"><span>${i + 1}. <strong>${p.a} &amp; ${p.b}</strong></span><span>${p.count} fois ensemble</span></div>`)
-          .join('')
-      : '<p class="muted">Pas encore assez de tirages.</p>';
-
-    const maxDecade = Math.max(1, ...stats.decadeCounts);
-    $('decadesBars').innerHTML = stats.decadeCounts
-      .map((cnt, idx) => {
-        const pct = Math.round((cnt / maxDecade) * 100);
-        const label = `${idx * 10 + 1}-${idx * 10 + 10}`;
-        return `<div class="decade-col">
-          <span>${cnt}</span>
-          <div class="decade-bar-wrap"><div class="decade-bar-fill" style="height:${pct}%"></div></div>
-          <span class="muted">${label}</span>
-        </div>`;
-      })
-      .join('');
-  }
-
-  function renderBallInspector(stat) {
-    const box = $('ballInspector');
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div>
-        <strong>Boule #${stat.number}</strong> · Sorties : <strong>${stat.count}</strong> (${stat.rate}%) · Écart actuel : <strong>${stat.gap}</strong> tirage(s) · Dernière sortie : ${stat.lastSeenDate || 'Jamais dans la base'}
-      </div>
-      <div class="btn-group">
-        <button id="btnPinBall" class="btn btn-secondary btn-sm">+ Obligatoire / Banker</button>
-        <button id="btnExclBall" class="btn btn-danger-ghost btn-sm">− Exclure</button>
-      </div>
-    `;
-
-    $('btnPinBall').addEventListener('click', () => {
-      const cur = parseNumberList($('genInclude').value);
-      if (!cur.includes(stat.number)) cur.push(stat.number);
-      $('genInclude').value = cur.join(', ');
-      showToast(`Boule #${stat.number} ajoutée aux numéros obligatoires`);
-    });
-
-    $('btnExclBall').addEventListener('click', () => {
-      const cur = parseNumberList($('genExclude').value);
-      if (!cur.includes(stat.number)) cur.push(stat.number);
-      $('genExclude').value = cur.join(', ');
-      showToast(`Boule #${stat.number} ajoutée aux exclusions`);
-    });
-  }
-
   // ==================== HISTORIQUE ====================
   function renderHistory() {
     const sorted = Engine.sortDrawsDesc(state.draws);
     const list = $('historyList');
-    const verifySelect = $('verifyDrawSelect');
 
     if (sorted.length === 0) {
       list.innerHTML = '<div class="empty-state"><p>Aucun tirage enregistré. Ajoutez vos tirages officiels LONATO à gauche.</p></div>';
-      verifySelect.innerHTML = '<option value="">Aucun tirage disponible</option>';
       return;
     }
 
@@ -576,9 +432,6 @@
         refreshAllViews();
       });
     });
-
-    verifySelect.innerHTML = `<option value="">-- Sélectionner un tirage --</option>` +
-      sorted.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.date)} · ${escapeHtml(d.game)} (${d.numbers.join('-')})</option>`).join('');
   }
 
   function downloadFile(filename, content, mime) {
@@ -591,53 +444,9 @@
     URL.revokeObjectURL(url);
   }
 
-  // ==================== TICKETS & VÉRIFICATEUR ====================
-  function renderTickets() {
-    const list = $('ticketsList');
-    if (state.tickets.length === 0) {
-      list.innerHTML = '<div class="empty-state"><p>Aucun ticket enregistré. Générez une sélection et cliquez sur "Enregistrer ce ticket".</p></div>';
-      return;
-    }
-
-    list.innerHTML = state.tickets
-      .map((t) => {
-        let verificationHtml = '';
-        let hitNumbers = [];
-        if (state.verifyNumbers && state.verifyNumbers.length >= 5) {
-          const check = Engine.verifyTicket(t, state.verifyNumbers);
-          hitNumbers = check.matched;
-          verificationHtml = `<div class="ticket-status ${check.won ? 'win' : 'lose'}">${check.won ? '✅ ' : '❌ '}${escapeHtml(check.statusText)}</div>`;
-        }
-
-        return `
-          <div class="ticket-row">
-            <div class="history-top">
-              <span><strong>${escapeHtml(t.modeLabel)}</strong> · ${escapeHtml(t.game)}</span>
-              <button class="btn btn-ghost btn-sm" data-del-ticket="${escapeHtml(t.id)}">✕</button>
-            </div>
-            <div class="muted" style="font-size:0.78rem;">Mise : ${t.betCost.totalCost.toLocaleString('fr-FR')} FCFA · ${new Date(t.createdAt).toLocaleString('fr-FR')}</div>
-            ${renderBallsHtml(t.numbers, { bankerNumber: t.bankerNumber, hitNumbers, small: true })}
-            ${verificationHtml}
-          </div>
-        `;
-      })
-      .join('');
-
-    list.querySelectorAll('[data-del-ticket]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.tickets = state.tickets.filter((t) => t.id !== btn.dataset.delTicket);
-        saveTickets();
-        updateGlobalBadges();
-        renderTickets();
-      });
-    });
-  }
-
   function refreshAllViews() {
     updateGlobalBadges();
-    renderStatistics();
     renderHistory();
-    renderTickets();
   }
 
   // ==================== ÉVÉNEMENTS ====================
@@ -673,32 +482,6 @@
       }
       $('genInclude').value = picks.join(', ');
       showToast(`${picks.length} boule(s) placée(s) en numéros obligatoires !`);
-    });
-
-    $('btnSaveDayPicksTicket').addEventListener('click', () => {
-      const key = getActiveDayKey();
-      const picks = Engine.sanitizeNumbers(state.dayPicks[key] || []);
-      if (picks.length === 0) {
-        showToast('Choisissez d’abord vos boules pour ce jour.');
-        return;
-      }
-      const modeId = $('genMode').value;
-      const mode = BET_MODES[modeId];
-      if (picks.length < mode.minNumbers || picks.length > mode.maxNumbers) {
-        showToast(`Le mode ${mode.shortLabel} demande entre ${mode.minNumbers} et ${mode.maxNumbers} boule(s) (vous en avez ${picks.length}).`);
-        return;
-      }
-      const info = getActiveDayInfo();
-      const unitStake = Number($('genStake').value) || 100;
-      const betCost = Engine.computeBetCost(modeId, picks.length, unitStake);
-      saveResultAsTicket({
-        game: info ? `${info.name} (${info.defaultGame})` : $('genGame').value,
-        modeId,
-        modeLabel: `${mode.label} · Choix manuel`,
-        numbers: picks,
-        bankerNumber: modeId === 'banker' ? picks[0] : null,
-        betCost
-      });
     });
 
     $('btnClearDayPicks').addEventListener('click', () => {
@@ -749,10 +532,6 @@
       $('geminiApiKeyInput').value = '';
       $('apiKeyStatus').textContent = 'Clé effacée. Mode 100 % hors-ligne actif.';
     });
-
-    // Stats filtre
-    $('statsGameFilter').addEventListener('change', renderStatistics);
-    $('statsDayFilter').addEventListener('change', renderStatistics);
 
     // Historique
     $('addDrawForm').addEventListener('submit', (e) => {
@@ -864,40 +643,6 @@
       refreshAllViews();
       showToast('Historique vidé. Vous pouvez saisir vos vrais tirages LONATO.');
     });
-
-    // Vérificateur
-    $('verifyDrawSelect').addEventListener('change', (e) => {
-      const draw = state.draws.find((d) => d.id === e.target.value);
-      if (draw) {
-        $('verifyManualNumbers').value = draw.numbers.join(' ');
-        runVerification(draw.numbers);
-      }
-    });
-
-    $('btnRunVerify').addEventListener('click', () => {
-      const nums = parseNumberList($('verifyManualNumbers').value);
-      if (nums.length !== 5) {
-        showToast('Saisissez 5 numéros officiels (1 à 90) pour vérifier.');
-        return;
-      }
-      runVerification(nums);
-    });
-
-    $('btnClearTickets').addEventListener('click', () => {
-      state.tickets = [];
-      saveTickets();
-      updateGlobalBadges();
-      renderTickets();
-      showToast('Liste des tickets vidée.');
-    });
-  }
-
-  function runVerification(officialNumbers) {
-    state.verifyNumbers = officialNumbers;
-    const banner = $('verifyBanner');
-    banner.classList.remove('hidden');
-    banner.innerHTML = `Tirage vérifié : <strong>${officialNumbers.join(' - ')}</strong>`;
-    renderTickets();
   }
 
   function init() {
