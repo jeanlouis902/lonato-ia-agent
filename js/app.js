@@ -5,7 +5,7 @@
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
-  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v1';
+  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v2';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
 
@@ -46,20 +46,24 @@
   function loadState() {
     try {
       const savedDraws = localStorage.getItem(STORAGE_DRAWS);
-      state.draws = savedDraws ? JSON.parse(savedDraws) : [...OFFICIAL_DRAWS, ...DEMO_DRAWS];
+      state.draws = savedDraws ? JSON.parse(savedDraws) : [...OFFICIAL_DRAWS];
     } catch {
-      state.draws = [...OFFICIAL_DRAWS, ...DEMO_DRAWS];
+      state.draws = [...OFFICIAL_DRAWS];
     }
 
-    // Injecte une seule fois les nouveaux tirages officiels ajoutés à l'app
+    // Injecte les tirages officiels fournis et retire les faux tirages de démo lors de la migration
     try {
       const seededIds = new Set(JSON.parse(localStorage.getItem(STORAGE_SEEDED_OFFICIAL) || '[]'));
+      const hadSeedV2 = seededIds.size > 0;
+      if (!hadSeedV2 && state.draws.some((d) => d.isDemo)) {
+        state.draws = state.draws.filter((d) => !d.isDemo);
+      }
       const existingIds = new Set(state.draws.map((d) => d.id));
-      let added = false;
+      let added = !hadSeedV2;
       for (const off of OFFICIAL_DRAWS) {
         if (!seededIds.has(off.id)) {
           if (!existingIds.has(off.id)) {
-            state.draws.unshift(off);
+            state.draws.push(off);
           }
           seededIds.add(off.id);
           added = true;

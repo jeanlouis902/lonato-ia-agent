@@ -91,6 +91,9 @@
       const da = String(a.date || '');
       const db = String(b.date || '');
       if (db !== da) return db.localeCompare(da);
+      const na = Number(a.drawNumber) || 0;
+      const nb = Number(b.drawNumber) || 0;
+      if (nb !== na) return nb - na;
       return String(b.slot || '').localeCompare(String(a.slot || ''));
     });
   }
@@ -521,10 +524,30 @@
     if (!rawText || typeof rawText !== 'string') return [];
     const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const parsed = [];
+    let currentGame = 'Loto LONATO';
 
     for (const line of lines) {
       // Ignore les entêtes CSV
       if (/^(date|jeu|game|tirage)/i.test(line) && !/\d{1,2}\D+\d{1,2}\D+\d{1,2}\D+\d{1,2}\D+\d{1,2}/.test(line)) {
+        continue;
+      }
+
+      // Détecte une ligne titre mentionnant un jeu LONATO (ex: "RÉSULTATS COMPLETS LOTO CASH")
+      let matchedHeaderGame = null;
+      for (const g of LonatoData.LONATO_GAMES) {
+        if (line.toLowerCase().includes(g.name.toLowerCase())) {
+          matchedHeaderGame = g.name;
+          break;
+        }
+      }
+      if (matchedHeaderGame && !/\d{1,2}\D+\d{1,2}\D+\d{1,2}\D+\d{1,2}\D+\d{1,2}/.test(line)) {
+        currentGame = matchedHeaderGame;
+        continue;
+      }
+
+      // Ignore une ligne d'année seule (ex: "2026" ou "2️⃣0️⃣2️⃣6️⃣")
+      const digitsOnly = line.replace(/[\uFE0F\u20E3\s⤵️⬇️]/g, '');
+      if (/^\d{4}$/.test(digitsOnly)) {
         continue;
       }
 
@@ -543,13 +566,21 @@
         rest = rest.replace(rawDate, ' ');
       }
 
+      // Extrait un éventuel numéro de tirage en début de ligne (ex: "001: 47-04-69-12-50" ou "065  79-03-29-24-28")
+      let drawNumber = null;
+      const prefixMatch = rest.match(/^\s*(\d{1,4})\s*(?::|\s{2,})\s*(.+)$/);
+      if (prefixMatch) {
+        drawNumber = Number(prefixMatch[1]);
+        rest = prefixMatch[2];
+      }
+
       const slotMatch = rest.match(/\b(0?9h00|13h00|18h00|9h|13h|18h)\b/i);
-      const slot = slotMatch ? slotMatch[1].toLowerCase().replace(/^9h$/, '09h00').replace(/^(\d{2})h$/, '$1h00') : '18h00';
+      const slot = slotMatch ? slotMatch[1].toLowerCase().replace(/^9h$/, '09h00').replace(/^(\d{2})h$/, '$1h00') : '13h00';
       if (slotMatch) {
         rest = rest.replace(slotMatch[0], ' ');
       }
 
-      let game = 'Loto LONATO';
+      let game = currentGame;
       for (const g of LonatoData.LONATO_GAMES) {
         if (rest.toLowerCase().includes(g.name.toLowerCase())) {
           game = g.name;
@@ -569,6 +600,7 @@
           date,
           game,
           slot,
+          drawNumber,
           numbers: uniqueNums.slice(0, 5),
           bonus: uniqueNums.length >= 6 ? uniqueNums[5] : null,
           isDemo: false
