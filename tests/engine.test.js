@@ -98,18 +98,18 @@ test('filtrage par jour de la semaine fonctionne dans computeStatistics, generat
   assert.equal(chatTue.selection.game, 'Loto Cash');
 });
 
-test('OFFICIAL_DRAWS contient 179 tirages Loto Cash et parseImportedDraws gere le format WhatsApp', () => {
-  assert.equal(Data.OFFICIAL_DRAWS.length, 179);
+test('OFFICIAL_DRAWS contient 357 tirages (Cash + Boom) et parseImportedDraws gere le format WhatsApp', () => {
+  assert.equal(Data.OFFICIAL_DRAWS.length, 357);
   assert.equal(Data.OFFICIAL_DRAWS[0].drawNumber, 179);
   assert.deepEqual(Data.OFFICIAL_DRAWS[0].numbers, [61, 40, 89, 34, 22]);
 
   const waImport = Engine.parseImportedDraws(
-    'RÉSULTATS COMPLETS LOTO BENZ\n2️⃣0️⃣2️⃣6️⃣\n001: 47-04-69-12-50\n065  79-03-29-24-28'
+    '*RÉSULTATS COMPLETS LOTO BOOM*\n2️⃣0️⃣2️⃣6️⃣\n001: *51-45-57-16-07*\n065  79-03-29-24-28'
   );
   assert.equal(waImport.length, 2);
-  assert.equal(waImport[0].game, 'Loto Benz');
+  assert.equal(waImport[0].game, 'Loto Boom');
   assert.equal(waImport[0].drawNumber, 1);
-  assert.deepEqual(waImport[0].numbers, [47, 4, 69, 12, 50]);
+  assert.deepEqual(waImport[0].numbers, [51, 45, 57, 16, 7]);
   assert.equal(waImport[1].drawNumber, 65);
   assert.deepEqual(waImport[1].numbers, [79, 3, 29, 24, 28]);
 });

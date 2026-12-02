@@ -522,7 +522,10 @@
    */
   function parseImportedDraws(rawText) {
     if (!rawText || typeof rawText !== 'string') return [];
-    const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const lines = rawText
+      .split(/\r?\n/)
+      .map((l) => l.replace(/[*`]/g, '').trim())
+      .filter(Boolean);
     const parsed = [];
     let currentGame = 'Loto LONATO';
 
