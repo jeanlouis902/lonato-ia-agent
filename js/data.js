@@ -13,7 +13,7 @@
    */
   const LONATO_GAMES = [
     { id: 'loto-matinal', name: 'Loto Matinal', schedule: 'Quotidien · 09h00', type: '5/90 (Double Chance possible)' },
-    { id: 'loto-detente', name: 'Loto Détente', schedule: 'Quotidien · 13h00', type: '5/90 (Double Chance possible)' },
+    { id: 'loto-detente', name: 'Loto Détente', schedule: 'Dimanche · 16h00', type: '5/90 (Double Chance · 10 boules)' },
     { id: 'loto-gold', name: 'Loto Gold', schedule: 'Lundi · 18h00', type: '5/90 Classique' },
     { id: 'loto-cash', name: 'Loto Cash', schedule: 'Mardi · 13h00', type: '5/90 Classique' },
     { id: 'loto-boom', name: 'Loto Boom', schedule: 'Mardi · 18h00', type: '5/90 Classique' },
@@ -21,7 +21,7 @@
     { id: 'loto-super', name: 'Loto Super', schedule: 'Jeudi · 18h00', type: '5/90 Classique' },
     { id: 'loto-kadoo', name: 'Loto Kadoo', schedule: 'Vendredi · 13h00', type: '5/90 (+ Bonus possible)' },
     { id: 'loto-sam', name: 'Loto Sam', schedule: 'Samedi · 13h00', type: '5/90 Classique' },
-    { id: 'loto-bingo', name: 'Loto Bingo', schedule: 'Samedi / Dimanche · 18h00', type: '5/90 Classique' },
+    { id: 'loto-bingo', name: 'Loto Bingo', schedule: 'Samedi · 18h00', type: '5/90 Classique' },
     { id: 'loto-diamant', name: 'Lotto Diamant', schedule: 'Tirages spéciaux · 18h00', type: '5/90 (+ Bonus possible)' }
   ];
 
@@ -993,7 +993,24 @@
     { id: 'off-benz-1410', date: '2018-01-24', game: 'Loto Benz', slot: '13h00', drawNumber: 1410, numbers: [51, 16, 42, 25, 4], bonus: null, isDemo: false },
     { id: 'off-benz-1409', date: '2018-01-17', game: 'Loto Benz', slot: '13h00', drawNumber: 1409, numbers: [50, 67, 79, 24, 25], bonus: null, isDemo: false },
     { id: 'off-benz-1408', date: '2018-01-10', game: 'Loto Benz', slot: '13h00', drawNumber: 1408, numbers: [32, 10, 87, 51, 30], bonus: null, isDemo: false },
-    { id: 'off-benz-1407', date: '2018-01-03', game: 'Loto Benz', slot: '13h00', drawNumber: 1407, numbers: [17, 47, 22, 42, 80], bonus: null, isDemo: false }
+    { id: 'off-benz-1407', date: '2018-01-03', game: 'Loto Benz', slot: '13h00', drawNumber: 1407, numbers: [17, 47, 22, 42, 80], bonus: null, isDemo: false },
+    { id: 'off-detente-17', date: '2026-11-29', game: 'Loto Détente', slot: '16h00', drawNumber: 17, numbers: [60, 44, 19, 67, 63], secondNumbers: [77, 72, 1, 29, 41], bonus: null, isDemo: false },
+    { id: 'off-detente-16', date: '2026-11-22', game: 'Loto Détente', slot: '16h00', drawNumber: 16, numbers: [87, 29, 69, 41, 48], secondNumbers: [23, 30, 67, 52, 57], bonus: null, isDemo: false },
+    { id: 'off-detente-15', date: '2026-11-15', game: 'Loto Détente', slot: '16h00', drawNumber: 15, numbers: [1, 24, 70, 85, 81], secondNumbers: [65, 84, 13, 87, 20], bonus: null, isDemo: false },
+    { id: 'off-detente-14', date: '2026-11-08', game: 'Loto Détente', slot: '16h00', drawNumber: 14, numbers: [38, 63, 15, 23, 34], secondNumbers: [11, 13, 85, 61, 84], bonus: null, isDemo: false },
+    { id: 'off-detente-13', date: '2026-11-01', game: 'Loto Détente', slot: '16h00', drawNumber: 13, numbers: [44, 83, 11, 31, 87], secondNumbers: [2, 42, 86, 20, 12], bonus: null, isDemo: false },
+    { id: 'off-detente-12', date: '2026-10-25', game: 'Loto Détente', slot: '16h00', drawNumber: 12, numbers: [39, 72, 31, 58, 63], secondNumbers: [24, 19, 78, 54, 4], bonus: null, isDemo: false },
+    { id: 'off-detente-11', date: '2026-10-18', game: 'Loto Détente', slot: '16h00', drawNumber: 11, numbers: [36, 12, 51, 73, 45], secondNumbers: [64, 87, 53, 21, 54], bonus: null, isDemo: false },
+    { id: 'off-detente-10', date: '2026-10-11', game: 'Loto Détente', slot: '16h00', drawNumber: 10, numbers: [2, 30, 66, 71, 78], secondNumbers: [46, 8, 19, 32, 77], bonus: null, isDemo: false },
+    { id: 'off-detente-9', date: '2026-10-04', game: 'Loto Détente', slot: '16h00', drawNumber: 9, numbers: [46, 78, 26, 72, 10], secondNumbers: [71, 14, 65, 31, 88], bonus: null, isDemo: false },
+    { id: 'off-detente-8', date: '2026-09-27', game: 'Loto Détente', slot: '16h00', drawNumber: 8, numbers: [55, 41, 67, 23, 63], secondNumbers: [14, 4, 68, 60, 20], bonus: null, isDemo: false },
+    { id: 'off-detente-7', date: '2026-09-20', game: 'Loto Détente', slot: '16h00', drawNumber: 7, numbers: [32, 47, 81, 17, 50], secondNumbers: [3, 38, 58, 82, 23], bonus: null, isDemo: false },
+    { id: 'off-detente-6', date: '2026-09-13', game: 'Loto Détente', slot: '16h00', drawNumber: 6, numbers: [20, 55, 37, 24, 22], secondNumbers: [29, 45, 84, 54, 49], bonus: null, isDemo: false },
+    { id: 'off-detente-5', date: '2026-09-06', game: 'Loto Détente', slot: '16h00', drawNumber: 5, numbers: [69, 70, 6, 13, 75], secondNumbers: [2, 44, 26, 81, 28], bonus: null, isDemo: false },
+    { id: 'off-detente-4', date: '2026-08-30', game: 'Loto Détente', slot: '16h00', drawNumber: 4, numbers: [30, 54, 36, 45, 87], secondNumbers: [56, 10, 50, 82, 4], bonus: null, isDemo: false },
+    { id: 'off-detente-3', date: '2026-08-23', game: 'Loto Détente', slot: '16h00', drawNumber: 3, numbers: [32, 88, 79, 20, 19], secondNumbers: [18, 9, 10, 5, 35], bonus: null, isDemo: false },
+    { id: 'off-detente-2', date: '2026-08-16', game: 'Loto Détente', slot: '16h00', drawNumber: 2, numbers: [32, 1, 19, 3, 79], secondNumbers: [33, 30, 85, 80, 71], bonus: null, isDemo: false },
+    { id: 'off-detente-1', date: '2026-08-09', game: 'Loto Détente', slot: '16h00', drawNumber: 1, numbers: [84, 29, 45, 23, 89], secondNumbers: [14, 13, 74, 17, 90], bonus: null, isDemo: false }
   ];
 
   const DAYS_OF_WEEK = [
@@ -1003,7 +1020,7 @@
     { dayIndex: 4, short: 'Jeu', name: 'Jeudi', defaultGame: 'Loto Super' },
     { dayIndex: 5, short: 'Ven', name: 'Vendredi', defaultGame: 'Loto Kadoo' },
     { dayIndex: 6, short: 'Sam', name: 'Samedi', defaultGame: 'Loto Sam' },
-    { dayIndex: 0, short: 'Dim', name: 'Dimanche', defaultGame: 'Loto Bingo' }
+    { dayIndex: 0, short: 'Dim', name: 'Dimanche', defaultGame: 'Loto Détente' }
   ];
 
   return {

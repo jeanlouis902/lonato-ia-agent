@@ -140,34 +140,43 @@
     let ballsCount = 0;
 
     filtered.forEach((draw, idx) => {
-      const nums = sanitizeNumbers(draw.numbers);
-      const recencyWeight = Math.exp(-idx / 12); // donne plus de poids aux tirages récents
-      let drawSum = 0;
-
-      for (let i = 0; i < nums.length; i++) {
-        const n = nums[i];
-        freq[n] += 1;
-        weightedFreq[n] += recencyWeight;
-        if (lastSeenIdx[n] === -1) {
-          lastSeenIdx[n] = idx;
-        }
-        if (n % 2 === 0) evenTotal += 1;
-        else oddTotal += 1;
-
-        const decadeIdx = Math.min(8, Math.floor((n - 1) / 10));
-        decadeCounts[decadeIdx] += 1;
-        drawSum += n;
-        ballsCount += 1;
-
-        for (let j = i + 1; j < nums.length; j++) {
-          const a = Math.min(n, nums[j]);
-          const b = Math.max(n, nums[j]);
-          const key = `${a}-${b}`;
-          pairCounts.set(key, (pairCounts.get(key) || 0) + 1);
-        }
+      const seriesList = [sanitizeNumbers(draw.numbers)];
+      if (Array.isArray(draw.secondNumbers) && draw.secondNumbers.length > 0) {
+        seriesList.push(sanitizeNumbers(draw.secondNumbers));
       }
-      if (nums.length > 0) {
-        sumTotal += drawSum;
+      const recencyWeight = Math.exp(-idx / 12); // donne plus de poids aux tirages récents
+      const seenInDraw = new Set();
+
+      for (const nums of seriesList) {
+        let drawSum = 0;
+        for (let i = 0; i < nums.length; i++) {
+          const n = nums[i];
+          if (!seenInDraw.has(n)) {
+            seenInDraw.add(n);
+            freq[n] += 1;
+            weightedFreq[n] += recencyWeight;
+            if (lastSeenIdx[n] === -1) {
+              lastSeenIdx[n] = idx;
+            }
+          }
+          if (n % 2 === 0) evenTotal += 1;
+          else oddTotal += 1;
+
+          const decadeIdx = Math.min(8, Math.floor((n - 1) / 10));
+          decadeCounts[decadeIdx] += 1;
+          drawSum += n;
+          ballsCount += 1;
+
+          for (let j = i + 1; j < nums.length; j++) {
+            const a = Math.min(n, nums[j]);
+            const b = Math.max(n, nums[j]);
+            const key = `${a}-${b}`;
+            pairCounts.set(key, (pairCounts.get(key) || 0) + 1);
+          }
+        }
+        if (nums.length > 0) {
+          sumTotal += drawSum;
+        }
       }
     });
 

@@ -5,7 +5,7 @@
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
-  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v4';
+  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v5';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
 
@@ -442,6 +442,9 @@
           : '<span class="chip">Officiel</span>';
         const numLabel = d.drawNumber ? ` · Tirage N° ${escapeHtml(d.drawNumber)}` : '';
         const bonus = d.bonus ? `<span class="muted">Bonus : <strong>${d.bonus}</strong></span>` : '';
+        const secondRow = Array.isArray(d.secondNumbers) && d.secondNumbers.length > 0
+          ? `<div class="muted" style="font-size:0.74rem;margin-top:0.2rem;">Double Chance :</div>${renderBallsHtml(d.secondNumbers, { small: true })}`
+          : '';
         return `
           <div class="history-row">
             <div class="history-top">
@@ -449,6 +452,7 @@
               <button class="btn btn-ghost btn-sm" data-del-draw="${escapeHtml(d.id)}" title="Supprimer">✕</button>
             </div>
             ${renderBallsHtml(d.numbers, { small: true })}
+            ${secondRow}
             ${bonus}
           </div>
         `;

@@ -98,11 +98,17 @@ test('filtrage par jour de la semaine fonctionne dans computeStatistics, generat
   assert.equal(chatTue.selection.game, 'Loto Cash');
 });
 
-test('OFFICIAL_DRAWS contient 822 tirages (Cash + Boom + Benz) et parseImportedDraws gere le format WhatsApp', () => {
-  assert.equal(Data.OFFICIAL_DRAWS.length, 822);
+test('OFFICIAL_DRAWS contient 839 tirages (Cash + Boom + Benz + Detente) et parseImportedDraws gere le format WhatsApp', () => {
+  assert.equal(Data.OFFICIAL_DRAWS.length, 839);
   assert.equal(Data.OFFICIAL_DRAWS[0].drawNumber, 179);
   assert.deepEqual(Data.OFFICIAL_DRAWS[0].numbers, [61, 40, 89, 34, 22]);
   assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-benz-1871' && d.date === '2026-11-25'));
+  assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-detente-17' && d.secondNumbers.length === 5));
+
+  const detenteStats = Engine.computeStatistics(Data.OFFICIAL_DRAWS, 'Loto Détente');
+  assert.equal(detenteStats.totalDraws, 17);
+  // Boule 77 est dans secondNumbers du tirage 017 de Loto Detente
+  assert.ok(detenteStats.ballStats[76].count >= 1);
 
   const waImport = Engine.parseImportedDraws(
     '*RÉSULTATS COMPLETS LOTO BOOM*\n2️⃣0️⃣2️⃣6️⃣\n001: *51-45-57-16-07*\n065  79-03-29-24-28'
