@@ -88,12 +88,12 @@ test('filtrage par jour de la semaine fonctionne dans computeStatistics, generat
   const genTue = Engine.generateSelection(Data.DEMO_DRAWS, {
     modeId: 'nap2',
     dayFilter: '2',
-    gameName: 'Loto Benz'
+    gameName: 'Loto Cash'
   });
   assert.equal(genTue.dayFilter, '2');
   assert.match(genTue.reasoning[0], /Mardi/);
 
   const chatTue = Engine.handleAgentMessage('Tire-moi un Two Sure pour mardi', Data.DEMO_DRAWS);
   assert.equal(chatTue.selection.dayFilter, '2');
-  assert.equal(chatTue.selection.game, 'Loto Benz');
+  assert.equal(chatTue.selection.game, 'Loto Cash');
 });

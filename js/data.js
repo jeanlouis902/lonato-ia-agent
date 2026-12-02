@@ -14,14 +14,14 @@
   const LONATO_GAMES = [
     { id: 'loto-matinal', name: 'Loto Matinal', schedule: 'Quotidien · 09h00', type: '5/90 (Double Chance possible)' },
     { id: 'loto-detente', name: 'Loto Détente', schedule: 'Quotidien · 13h00', type: '5/90 (Double Chance possible)' },
-    { id: 'loto-cash', name: 'Loto Cash', schedule: 'Lundi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-benz', name: 'Loto Benz', schedule: 'Mardi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-kadoo', name: 'Loto Kadoo', schedule: 'Mercredi · 18h00', type: '5/90 (+ Bonus possible)' },
-    { id: 'loto-sam', name: 'Loto Sam', schedule: 'Jeudi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-gold', name: 'Loto Gold', schedule: 'Vendredi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-super', name: 'Loto Super', schedule: 'Samedi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-diamant', name: 'Lotto Diamant', schedule: 'Tirages spéciaux · 18h00', type: '5/90 (+ Bonus possible)' },
-    { id: 'loto-bingo', name: 'Loto Bingo', schedule: 'Dimanche · 18h00', type: '5/90 Classique' }
+    { id: 'loto-gold', name: 'Loto Gold', schedule: 'Lundi · 18h00', type: '5/90 Classique' },
+    { id: 'loto-cash', name: 'Loto Cash', schedule: 'Mardi · 13h00', type: '5/90 Classique' },
+    { id: 'loto-benz', name: 'Loto Benz', schedule: 'Mercredi · 13h00', type: '5/90 Classique' },
+    { id: 'loto-super', name: 'Loto Super', schedule: 'Jeudi · 18h00', type: '5/90 Classique' },
+    { id: 'loto-kadoo', name: 'Loto Kadoo', schedule: 'Vendredi · 13h00', type: '5/90 (+ Bonus possible)' },
+    { id: 'loto-sam', name: 'Loto Sam', schedule: 'Samedi · 13h00', type: '5/90 Classique' },
+    { id: 'loto-bingo', name: 'Loto Bingo', schedule: 'Samedi / Dimanche · 18h00', type: '5/90 Classique' },
+    { id: 'loto-diamant', name: 'Lotto Diamant', schedule: 'Tirages spéciaux · 18h00', type: '5/90 (+ Bonus possible)' }
   ];
 
   /**
@@ -167,13 +167,20 @@
     { id: 'demo-20', date: '2026-11-11', game: 'Loto Benz', slot: '18h00', numbers: [1, 20, 35, 60, 80], bonus: null, isDemo: true }
   ];
 
+  /**
+   * Tirages officiels LONATO ajoutés depuis les résultats vérifiés.
+   */
+  const OFFICIAL_DRAWS = [
+    { id: 'off-cash-179', date: '2026-12-01', game: 'Loto Cash', slot: '13h00', drawNumber: 179, numbers: [61, 40, 89, 34, 22], bonus: null, isDemo: false }
+  ];
+
   const DAYS_OF_WEEK = [
-    { dayIndex: 1, short: 'Lun', name: 'Lundi', defaultGame: 'Loto Cash' },
-    { dayIndex: 2, short: 'Mar', name: 'Mardi', defaultGame: 'Loto Benz' },
-    { dayIndex: 3, short: 'Mer', name: 'Mercredi', defaultGame: 'Loto Kadoo' },
-    { dayIndex: 4, short: 'Jeu', name: 'Jeudi', defaultGame: 'Loto Sam' },
-    { dayIndex: 5, short: 'Ven', name: 'Vendredi', defaultGame: 'Loto Gold' },
-    { dayIndex: 6, short: 'Sam', name: 'Samedi', defaultGame: 'Loto Super' },
+    { dayIndex: 1, short: 'Lun', name: 'Lundi', defaultGame: 'Loto Gold' },
+    { dayIndex: 2, short: 'Mar', name: 'Mardi', defaultGame: 'Loto Cash' },
+    { dayIndex: 3, short: 'Mer', name: 'Mercredi', defaultGame: 'Loto Benz' },
+    { dayIndex: 4, short: 'Jeu', name: 'Jeudi', defaultGame: 'Loto Super' },
+    { dayIndex: 5, short: 'Ven', name: 'Vendredi', defaultGame: 'Loto Kadoo' },
+    { dayIndex: 6, short: 'Sam', name: 'Samedi', defaultGame: 'Loto Sam' },
     { dayIndex: 0, short: 'Dim', name: 'Dimanche', defaultGame: 'Loto Bingo' }
   ];
 
@@ -182,6 +189,7 @@
     DAYS_OF_WEEK,
     BET_MODES,
     STRATEGIES,
+    OFFICIAL_DRAWS,
     DEMO_DRAWS
   };
 });

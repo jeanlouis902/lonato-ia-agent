@@ -1,10 +1,11 @@
 (function () {
   'use strict';
 
-  const { LONATO_GAMES, DAYS_OF_WEEK, BET_MODES, STRATEGIES, DEMO_DRAWS } = window.LonatoData;
+  const { LONATO_GAMES, DAYS_OF_WEEK, BET_MODES, STRATEGIES, OFFICIAL_DRAWS = [], DEMO_DRAWS } = window.LonatoData;
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
+  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v1';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
 
@@ -45,9 +46,31 @@
   function loadState() {
     try {
       const savedDraws = localStorage.getItem(STORAGE_DRAWS);
-      state.draws = savedDraws ? JSON.parse(savedDraws) : [...DEMO_DRAWS];
+      state.draws = savedDraws ? JSON.parse(savedDraws) : [...OFFICIAL_DRAWS, ...DEMO_DRAWS];
     } catch {
-      state.draws = [...DEMO_DRAWS];
+      state.draws = [...OFFICIAL_DRAWS, ...DEMO_DRAWS];
+    }
+
+    // Injecte une seule fois les nouveaux tirages officiels ajoutés à l'app
+    try {
+      const seededIds = new Set(JSON.parse(localStorage.getItem(STORAGE_SEEDED_OFFICIAL) || '[]'));
+      const existingIds = new Set(state.draws.map((d) => d.id));
+      let added = false;
+      for (const off of OFFICIAL_DRAWS) {
+        if (!seededIds.has(off.id)) {
+          if (!existingIds.has(off.id)) {
+            state.draws.unshift(off);
+          }
+          seededIds.add(off.id);
+          added = true;
+        }
+      }
+      if (added) {
+        localStorage.setItem(STORAGE_SEEDED_OFFICIAL, JSON.stringify([...seededIds]));
+        saveDraws();
+      }
+    } catch {
+      // ignore
     }
 
     try {
@@ -410,12 +433,15 @@
 
     list.innerHTML = sorted
       .map((d) => {
-        const tag = d.isDemo ? '<span class="chip" style="border-color:rgba(245,158,11,.45);color:#fcd34d;">Démo</span>' : '';
+        const tag = d.isDemo
+          ? '<span class="chip" style="border-color:rgba(245,158,11,.45);color:#fcd34d;">Démo</span>'
+          : '<span class="chip">Officiel</span>';
+        const numLabel = d.drawNumber ? ` · Tirage N° ${escapeHtml(d.drawNumber)}` : '';
         const bonus = d.bonus ? `<span class="muted">Bonus : <strong>${d.bonus}</strong></span>` : '';
         return `
           <div class="history-row">
             <div class="history-top">
-              <span><strong>${escapeHtml(d.game)}</strong> · ${escapeHtml(d.date)} (${escapeHtml(d.slot || '18h00')}) ${tag}</span>
+              <span><strong>${escapeHtml(d.game)}</strong> · ${escapeHtml(d.date)} (${escapeHtml(d.slot || '18h00')})${numLabel} ${tag}</span>
               <button class="btn btn-ghost btn-sm" data-del-draw="${escapeHtml(d.id)}" title="Supprimer">✕</button>
             </div>
             ${renderBallsHtml(d.numbers, { small: true })}
