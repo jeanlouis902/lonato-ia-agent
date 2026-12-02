@@ -385,6 +385,7 @@
       bankerNumber,
       requiredList,
       dayFilter,
+      gameName: config.gameName,
       options
     });
 
@@ -409,7 +410,7 @@
    * Construit une explication claire et pédagogique en français des choix de l'Agent IA.
    */
   function buildReasoning(numbers, ctx) {
-    const { strategy, stats, statMap, bankerNumber, requiredList, dayFilter } = ctx;
+    const { strategy, stats, statMap, bankerNumber, requiredList, dayFilter, gameName } = ctx;
     const evenCount = numbers.filter((n) => n % 2 === 0).length;
     const oddCount = numbers.length - evenCount;
     const decades = new Set(numbers.map((n) => `${Math.floor((n - 1) / 10) * 10 + 1}-${Math.floor((n - 1) / 10) * 10 + 10}`));
@@ -418,6 +419,9 @@
     const dayInfo = dayFilter !== undefined && dayFilter !== null && dayFilter !== 'all'
       ? (LonatoData.DAYS_OF_WEEK || []).find((d) => String(d.dayIndex) === String(dayFilter))
       : null;
+    const scopeLabel = gameName && gameName !== 'Tous tirages LONATO'
+      ? gameName
+      : (dayInfo ? dayInfo.defaultGame : '');
 
     const reasons = [];
     if (strategy === 'random') {
@@ -428,7 +432,7 @@
         : 'Aucun tirage dans l’historique local : sélection générée de façon équilibrée et aléatoire.');
     } else {
       reasons.push(dayInfo
-        ? `Analyse filtrée sur ${stats.totalDraws} tirage(s) du **${dayInfo.name}** (${dayInfo.defaultGame}).`
+        ? `Analyse filtrée sur ${stats.totalDraws} tirage(s) du **${dayInfo.name}** (${scopeLabel}).`
         : `Analyse basée sur ${stats.totalDraws} tirage(s) enregistré(s) dans votre base locale.`);
     }
 
