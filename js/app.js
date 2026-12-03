@@ -35,6 +35,7 @@
     syncCfg: { token: '', gistId: '', lastSyncAt: null, pending: false },
     isSyncing: false,
     savedAiScope: 'day',
+    perfFilter: 'all',
     selectedDate: toLocalYmd(now),
     calendarYear: now.getFullYear(),
     calendarMonth: now.getMonth(),
@@ -634,6 +635,7 @@
       date: targetDate,
       createdAt: sel.timestamp || new Date().toISOString(),
       game: sel.game || 'Tirage LONATO',
+      modeId: sel.modeId || Engine.inferModeId(sel),
       modeLabel: sel.modeLabel,
       strategyLabel: sel.strategyLabel || '',
       numbers: sel.numbers,
@@ -644,6 +646,7 @@
     saveAiDrawsStorage();
     renderCalendar();
     renderSavedAiDraws();
+    renderPerformance();
     markPendingSync();
   }
 
@@ -947,9 +950,121 @@
     URL.revokeObjectURL(url);
   }
 
+  function renderPerformance() {
+    const summary = Engine.evaluateAiDraws(state.savedAiDraws, state.draws);
+    const badge = $('perfWinBadge');
+    if (badge) {
+      if (summary.verifiedCount > 0) {
+        badge.textContent = `${summary.winRate}%`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    $('perfKpis').innerHTML = `
+      <div class="kpi-box">
+        <div class="kpi-label">Taux de réussite</div>
+        <div class="kpi-value" style="color:#34d399;">${summary.winRate} %</div>
+        <div class="muted" style="font-size:0.76rem;">${summary.winCount} / ${summary.verifiedCount} vérifié(s)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Taux d'échec</div>
+        <div class="kpi-value" style="color:#f87171;">${summary.loseRate} %</div>
+        <div class="muted" style="font-size:0.76rem;">${summary.loseCount} / ${summary.verifiedCount} vérifié(s)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">En attente</div>
+        <div class="kpi-value">${summary.pendingCount}</div>
+        <div class="muted" style="font-size:0.76rem;">Résultat non saisi</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Total tirages IA</div>
+        <div class="kpi-value">${summary.totalAiDraws}</div>
+        <div class="muted" style="font-size:0.76rem;">Enregistrés au calendrier</div>
+      </div>
+    `;
+
+    $('perfWinLabel').textContent = `✅ Réussite : ${summary.winRate} % (${summary.winCount})`;
+    $('perfLoseLabel').textContent = `❌ Échec : ${summary.loseRate} % (${summary.loseCount})`;
+    $('perfWinBar').style.width = `${summary.winRate}%`;
+    $('perfLoseBar').style.width = `${summary.loseRate}%`;
+
+    const byGameBox = $('perfByGameBox');
+    if (summary.byGame.length > 0) {
+      byGameBox.classList.remove('hidden');
+      $('perfByGameList').innerHTML = summary.byGame
+        .map((g) => `<div class="rank-row">
+          <span><strong>${escapeHtml(g.game)}</strong> (${g.verified} vérifié${g.verified > 1 ? 's' : ''})</span>
+          <span><strong style="color:#34d399;">${g.winRate}% réussite</strong> · <span style="color:#f87171;">${g.loseRate}% échec</span></span>
+        </div>`)
+        .join('');
+    } else {
+      byGameBox.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.perf-filter-btn').forEach((btn) => {
+      const active = btn.dataset.perfFilter === state.perfFilter;
+      btn.classList.toggle('btn-secondary', active);
+      btn.classList.toggle('btn-ghost', !active);
+    });
+
+    const filtered = state.perfFilter === 'all'
+      ? summary.evaluations
+      : summary.evaluations.filter((ev) => ev.status === state.perfFilter);
+
+    const list = $('perfList');
+    if (filtered.length === 0) {
+      list.innerHTML = summary.totalAiDraws === 0
+        ? '<div class="empty-state"><p>Aucun tirage IA enregistré pour le moment.</p><p class="muted">Tirez des boules dans <strong>🎯 Générateur IA</strong> puis ajoutez le résultat officiel dans <strong>🗂️ Historique</strong> pour voir si elles ont marché.</p></div>'
+        : '<div class="empty-state"><p>Aucun tirage dans cette catégorie.</p></div>';
+      return;
+    }
+
+    list.innerHTML = filtered
+      .map((ev) => {
+        const it = ev.item;
+        const cardCls = ev.status === 'win' ? 'is-win' : (ev.status === 'lose' ? 'is-lose' : '');
+        const verdictBadge = ev.status === 'win'
+          ? `<span class="chip">✅ A marché${ev.seriesLabel ? ` · ${escapeHtml(ev.seriesLabel)}` : ''}</span>`
+          : ev.status === 'lose'
+            ? '<span class="chip" style="border-color:rgba(239,68,68,.5);color:#fca5a5;background:rgba(239,68,68,.12);">❌ Échec</span>'
+            : '<span class="chip" style="border-color:rgba(245,158,11,.45);color:#fcd34d;">⏳ En attente</span>';
+
+        const officialHtml = ev.officialDraw
+          ? `<div>
+              <div class="muted" style="font-size:0.78rem;">Tirage officiel (${escapeHtml(ev.officialDraw.game)} · ${escapeHtml(ev.officialDraw.slot || '18h00')}) :</div>
+              ${renderBallsHtml(ev.officialDraw.numbers, { hitNumbers: ev.matched, small: true })}
+              ${Array.isArray(ev.officialDraw.secondNumbers) && ev.officialDraw.secondNumbers.length > 0
+                ? `<div class="muted" style="font-size:0.72rem;">Double Chance :</div>${renderBallsHtml(ev.officialDraw.secondNumbers, { hitNumbers: ev.matched, small: true })}`
+                : ''}
+            </div>`
+          : `<div><p class="muted" style="font-size:0.8rem;margin-top:0.5rem;">${escapeHtml(ev.statusText)}</p></div>`;
+
+        return `
+          <div class="perf-card ${cardCls}">
+            <div class="history-top">
+              <span><strong>${escapeHtml(formatFrDate(it.date))}</strong> · ${escapeHtml(it.game)} · ${escapeHtml(it.modeLabel)}</span>
+              ${verdictBadge}
+            </div>
+            <div class="perf-compare">
+              <div>
+                <div class="muted" style="font-size:0.78rem;">Vos boules IA :</div>
+                ${renderBallsHtml(it.numbers, { bankerNumber: it.bankerNumber, hitNumbers: ev.matched, small: true })}
+                ${ev.officialDraw ? `<div class="muted" style="font-size:0.78rem;">${escapeHtml(ev.statusText)}</div>` : ''}
+              </div>
+              ${officialHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function refreshAllViews() {
     updateGlobalBadges();
     renderHistory();
+    renderPerformance();
     renderSyncStatus();
   }
 
@@ -1011,6 +1126,13 @@
     $('btnSavedScopeAll').addEventListener('click', () => {
       state.savedAiScope = 'all';
       renderSavedAiDraws();
+    });
+
+    document.querySelectorAll('.perf-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.perfFilter = btn.dataset.perfFilter;
+        renderPerformance();
+      });
     });
 
     $('btnClearSavedAi').addEventListener('click', () => {
@@ -1116,14 +1238,17 @@
       const bonusRaw = $('drawBonus').value ? Number($('drawBonus').value) : null;
       const bonus = bonusRaw && bonusRaw >= 1 && bonusRaw <= 90 && !nums.includes(bonusRaw) ? bonusRaw : null;
 
+      const savedDate = $('drawDate').value;
+      const savedGame = $('drawGame').value;
+
       if (state.editingDrawId) {
         const idx = state.draws.findIndex((d) => d.id === state.editingDrawId);
         if (idx !== -1) {
           const existing = state.draws[idx];
           state.draws[idx] = {
             ...existing,
-            date: $('drawDate').value,
-            game: $('drawGame').value,
+            date: savedDate,
+            game: savedGame,
             slot: $('drawSlot').value,
             numbers: nums,
             secondNumbers: secondNumbers || undefined,
@@ -1143,8 +1268,8 @@
 
       state.draws.unshift({
         id: `draw-${Date.now()}`,
-        date: $('drawDate').value,
-        game: $('drawGame').value,
+        date: savedDate,
+        game: savedGame,
         slot: $('drawSlot').value,
         numbers: nums,
         ...(secondNumbers ? { secondNumbers } : {}),
@@ -1156,7 +1281,17 @@
       resetDrawForm();
       refreshAllViews();
       markPendingSync();
-      showToast('Tirage ajouté à la base locale !');
+
+      // Feedback immédiat sur les tirages IA du même jour / jeu
+      const dayEvaluations = Engine.evaluateAiDraws(
+        state.savedAiDraws.filter((x) => x.date === savedDate),
+        state.draws
+      );
+      if (dayEvaluations.verifiedCount > 0) {
+        showToast(`Tirage enregistré ! Suivi IA : ${dayEvaluations.winCount} réussite(s), ${dayEvaluations.loseCount} échec(s) (${dayEvaluations.winRate}%).`);
+      } else {
+        showToast('Tirage ajouté à la base locale !');
+      }
     });
 
     $('btnImportText').addEventListener('click', () => {

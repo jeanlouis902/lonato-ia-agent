@@ -842,6 +842,138 @@
     };
   }
 
+  function inferModeId(item) {
+    if (item && item.modeId && LonatoData.BET_MODES[item.modeId]) {
+      return item.modeId;
+    }
+    const label = String((item && item.modeLabel) || '').toLowerCase();
+    if (/perm.*3/.test(label)) return 'perm3';
+    if (/perm/.test(label)) return 'perm2';
+    if (/banker/.test(label)) return 'banker';
+    if (/turbo/.test(label)) return 'turbo2';
+    if (/nap\s*5/.test(label)) return 'nap5';
+    if (/nap\s*4/.test(label)) return 'nap4';
+    if (/nap\s*3/.test(label)) return 'nap3';
+    if (/nap\s*1/.test(label)) return 'nap1';
+    return 'nap2';
+  }
+
+  /**
+   * Vérifie un tirage IA face à un tirage officiel (y compris Double Chance si présent).
+   */
+  function verifyDrawAgainstOfficial(item, officialDraw) {
+    const modeId = inferModeId(item);
+    const ticket = { ...item, modeId };
+    const mainRes = verifyTicket(ticket, officialDraw.numbers || []);
+
+    if (Array.isArray(officialDraw.secondNumbers) && officialDraw.secondNumbers.length > 0) {
+      const secRes = verifyTicket(ticket, officialDraw.secondNumbers);
+      if ((secRes.won && !mainRes.won) || (secRes.won === mainRes.won && secRes.matchCount > mainRes.matchCount)) {
+        return { ...secRes, seriesLabel: '2e série (Double Chance)' };
+      }
+      return { ...mainRes, seriesLabel: '1re série' };
+    }
+
+    return { ...mainRes, seriesLabel: null };
+  }
+
+  /**
+   * Évalue tous les tirages IA enregistrés face aux résultats officiels saisis,
+   * et calcule les taux globaux de réussite (%) et d'échec (%).
+   */
+  function evaluateAiDraws(savedAiDraws = [], officialDraws = []) {
+    const byDate = new Map();
+    for (const d of officialDraws || []) {
+      if (!d || !d.date || !Array.isArray(d.numbers) || d.numbers.length === 0) continue;
+      if (!byDate.has(d.date)) byDate.set(d.date, []);
+      byDate.get(d.date).push(d);
+    }
+
+    let winCount = 0;
+    let loseCount = 0;
+    let pendingCount = 0;
+    const gameStatsMap = new Map();
+
+    const evaluations = (savedAiDraws || []).map((item) => {
+      const sameDayDraws = byDate.get(item.date) || [];
+      const isGenericGame = !item.game || item.game === 'Tous tirages LONATO' || item.game === 'Tirage LONATO';
+      const candidates = isGenericGame
+        ? sameDayDraws
+        : sameDayDraws.filter((d) => d.game === item.game);
+
+      if (candidates.length === 0) {
+        pendingCount += 1;
+        return {
+          item,
+          status: 'pending',
+          won: null,
+          matched: [],
+          matchCount: 0,
+          officialDraw: null,
+          statusText: isGenericGame
+            ? `En attente d'un résultat officiel pour le ${item.date}`
+            : `En attente du résultat officiel de ${item.game} (${item.date})`
+        };
+      }
+
+      let best = null;
+      let bestDraw = null;
+      for (const cand of candidates) {
+        const res = verifyDrawAgainstOfficial(item, cand);
+        if (!best || (res.won && !best.won) || (res.won === best.won && res.matchCount > best.matchCount)) {
+          best = res;
+          bestDraw = cand;
+        }
+      }
+
+      const status = best.won ? 'win' : 'lose';
+      if (best.won) winCount += 1;
+      else loseCount += 1;
+
+      const gKey = bestDraw.game || item.game || 'Loto LONATO';
+      if (!gameStatsMap.has(gKey)) {
+        gameStatsMap.set(gKey, { game: gKey, verified: 0, wins: 0, losses: 0 });
+      }
+      const gs = gameStatsMap.get(gKey);
+      gs.verified += 1;
+      if (best.won) gs.wins += 1;
+      else gs.losses += 1;
+
+      return {
+        item,
+        status,
+        won: best.won,
+        matched: best.matched,
+        matchCount: best.matchCount,
+        officialDraw: bestDraw,
+        seriesLabel: best.seriesLabel,
+        statusText: best.statusText
+      };
+    });
+
+    const verifiedCount = winCount + loseCount;
+    const winRate = verifiedCount > 0 ? Number(((winCount / verifiedCount) * 100).toFixed(1)) : 0;
+    const loseRate = verifiedCount > 0 ? Number(((loseCount / verifiedCount) * 100).toFixed(1)) : 0;
+
+    const byGame = Array.from(gameStatsMap.values()).map((g) => ({
+      ...g,
+      winRate: g.verified > 0 ? Number(((g.wins / g.verified) * 100).toFixed(1)) : 0,
+      loseRate: g.verified > 0 ? Number(((g.losses / g.verified) * 100).toFixed(1)) : 0
+    })).sort((a, b) => b.verified - a.verified);
+
+    return {
+      totalAiDraws: (savedAiDraws || []).length,
+      verifiedCount,
+      winCount,
+      loseCount,
+      pendingCount,
+      winRate,
+      loseRate,
+      byGame,
+      evaluations
+    };
+  }
+
   return {
     MIN_BALL,
     MAX_BALL,
@@ -856,6 +988,9 @@
     parseImportedDraws,
     handleAgentMessage,
     normalizeDayPicksMap,
-    mergeSyncPayloads
+    mergeSyncPayloads,
+    inferModeId,
+    verifyDrawAgainstOfficial,
+    evaluateAiDraws
   };
 });

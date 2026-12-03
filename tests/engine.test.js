@@ -175,3 +175,29 @@ test('mergeSyncPayloads fusionne sans perte les tirages hors-ligne PC et telepho
   );
   assert.deepEqual(editedMerge.userDraws[0].numbers, [1, 2, 3, 4, 5]);
 });
+
+test('evaluateAiDraws calcule reussites, echecs, en attente et taux % (y compris Double Chance)', () => {
+  const aiDraws = [
+    { id: 'ai-win', date: '2026-12-03', game: 'Loto Million', modeId: 'nap2', modeLabel: 'NAP 2 / Two Sure', numbers: [10, 20] },
+    { id: 'ai-lose', date: '2026-12-03', game: 'Loto Million', modeId: 'nap2', modeLabel: 'NAP 2 / Two Sure', numbers: [10, 90] },
+    { id: 'ai-dc', date: '2026-11-29', game: 'Loto Détente', modeLabel: 'NAP 2 / Two Sure (2 numéros)', numbers: [1, 77] },
+    { id: 'ai-wait', date: '2026-12-04', game: 'Loto Kadoo', modeId: 'nap2', modeLabel: 'NAP 2 / Two Sure', numbers: [7, 42] }
+  ];
+  const officialDraws = [
+    { id: 'off-1', date: '2026-12-03', game: 'Loto Million', numbers: [10, 20, 30, 40, 50] },
+    { id: 'off-2', date: '2026-11-29', game: 'Loto Détente', numbers: [60, 44, 19, 67, 63], secondNumbers: [77, 72, 1, 29, 41] }
+  ];
+
+  const report = Engine.evaluateAiDraws(aiDraws, officialDraws);
+  assert.equal(report.totalAiDraws, 4);
+  assert.equal(report.verifiedCount, 3);
+  assert.equal(report.winCount, 2);
+  assert.equal(report.loseCount, 1);
+  assert.equal(report.pendingCount, 1);
+  assert.equal(report.winRate, 66.7);
+  assert.equal(report.loseRate, 33.3);
+  assert.equal(report.evaluations[0].status, 'win');
+  assert.equal(report.evaluations[1].status, 'lose');
+  assert.equal(report.evaluations[2].status, 'win');
+  assert.equal(report.evaluations[3].status, 'pending');
+});

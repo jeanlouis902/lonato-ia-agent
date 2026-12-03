@@ -36,6 +36,7 @@
       <button class="nav-btn active" data-tab="generator">🎯 Générateur IA</button>
       <button class="nav-btn" data-tab="chat">🤖 Agent Chat</button>
       <button class="nav-btn" data-tab="history">🗂️ Historique</button>
+      <button class="nav-btn" data-tab="performance">📈 Suivi &amp; Taux <span id="perfWinBadge" class="mini-badge hidden">0%</span></button>
       <button class="nav-btn" data-tab="sync">☁️ Synchro</button>
     </nav>
 
@@ -317,7 +318,45 @@
         </div>
       </section>
 
-      <!-- ONGLET 4 : SYNCHRONISATION & SAUVEGARDE -->
+      <!-- ONGLET 4 : SUIVI DE RÉUSSITE & TAUX -->
+      <section id="tab-performance" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Suivi des tirages IA : Réussites &amp; Échecs</h2>
+              <p class="muted" id="perfSubtitle">Comparaison automatique de vos boules tirées par l’IA avec les résultats officiels enregistrés dans l’Historique</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn-secondary btn-sm perf-filter-btn" data-perf-filter="all">Tous</button>
+              <button type="button" class="btn btn-ghost btn-sm perf-filter-btn" data-perf-filter="win">✅ Réussis</button>
+              <button type="button" class="btn btn-ghost btn-sm perf-filter-btn" data-perf-filter="lose">❌ Échecs</button>
+              <button type="button" class="btn btn-ghost btn-sm perf-filter-btn" data-perf-filter="pending">⏳ En attente</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="perfKpis"></div>
+
+          <div class="perf-rate-bar-wrap" id="perfRateBarWrap">
+            <div class="perf-rate-labels">
+              <span id="perfWinLabel">Réussite : 0 %</span>
+              <span id="perfLoseLabel">Échec : 0 %</span>
+            </div>
+            <div class="perf-rate-bar">
+              <div id="perfWinBar" class="perf-bar-win" style="width:0%"></div>
+              <div id="perfLoseBar" class="perf-bar-lose" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div id="perfByGameBox" class="subcard hidden" style="margin-top:0.9rem;">
+            <h3 style="margin:0 0 0.5rem;">📊 Taux par jeu LONATO</h3>
+            <div id="perfByGameList" class="ranking-list"></div>
+          </div>
+
+          <div id="perfList" class="perf-list" style="margin-top:1rem;"></div>
+        </div>
+      </section>
+
+      <!-- ONGLET 5 : SYNCHRONISATION & SAUVEGARDE -->
       <section id="tab-sync" class="tab-panel">
         <div class="grid-2col">
           <div class="card">

@@ -1033,6 +1033,76 @@ button.status-pill {
   color: var(--info);
 }
 
+/* Suivi de réussite & échec */
+.perf-rate-bar-wrap {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+
+.perf-rate-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+
+.perf-rate-bar {
+  display: flex;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.perf-bar-win {
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.3s ease;
+}
+
+.perf-bar-lose {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+  transition: width 0.3s ease;
+}
+
+.perf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.perf-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.85rem;
+}
+
+.perf-card.is-win {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.perf-card.is-lose {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.perf-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.45rem;
+}
+
+@media (max-width: 680px) {
+  .perf-compare {
+    grid-template-columns: 1fr;
+  }
+}
+
 .saved-ai-list {
   display: flex;
   flex-direction: column;
