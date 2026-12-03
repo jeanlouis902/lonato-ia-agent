@@ -816,7 +816,7 @@
       mergeById(
         localPayload.userDraws,
         remotePayload.userDraws,
-        (x) => x.createdAt || x.date || ''
+        (x) => x.updatedAt || x.createdAt || x.date || ''
       )
     );
 

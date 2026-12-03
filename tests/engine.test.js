@@ -167,4 +167,11 @@ test('mergeSyncPayloads fusionne sans perte les tirages hors-ligne PC et telepho
   assert.deepEqual(merged.dayPicks['2'].numbers, [7, 42]);
   assert.deepEqual(merged.dayPicks['4'].numbers, [18, 64]);
   assert.equal(merged.userDraws.length, 2);
+
+  // Vérifie qu'un tirage modifié (updatedAt plus récent) l'emporte lors de la synchro
+  const editedMerge = Engine.mergeSyncPayloads(
+    { userDraws: [{ id: 'u-1', date: '2026-12-02', game: 'Loto Benz', numbers: [1, 2, 3, 4, 5], updatedAt: '2026-12-03T15:00:00.000Z' }] },
+    { userDraws: [{ id: 'u-1', date: '2026-12-02', game: 'Loto Benz', numbers: [10, 20, 30, 40, 50], createdAt: '2026-12-02T14:00:00.000Z' }] }
+  );
+  assert.deepEqual(editedMerge.userDraws[0].numbers, [1, 2, 3, 4, 5]);
 });

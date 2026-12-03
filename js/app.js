@@ -39,6 +39,7 @@
     calendarYear: now.getFullYear(),
     calendarMonth: now.getMonth(),
     selectedDay: String(now.getDay()),
+    editingDrawId: null,
     lastResults: []
   };
 
@@ -177,7 +178,7 @@
   }
 
   function buildSyncPayload() {
-    const userDraws = state.draws.filter((d) => !d.isDemo && !OFFICIAL_ID_SET.has(d.id));
+    const userDraws = state.draws.filter((d) => !d.isDemo && (!OFFICIAL_ID_SET.has(d.id) || Boolean(d.updatedAt)));
     return {
       version: 1,
       updatedAt: new Date().toISOString(),
@@ -190,8 +191,13 @@
 
   function applyMergedPayload(merged) {
     const delIds = merged.deletedIds || {};
-    const baseOfficial = OFFICIAL_DRAWS.filter((d) => !delIds[d.id]);
-    const userDraws = (merged.userDraws || []).filter((d) => !OFFICIAL_ID_SET.has(d.id) && !delIds[d.id]);
+    const overrideMap = new Map();
+    for (const d of merged.userDraws || []) {
+      if (!delIds[d.id]) overrideMap.set(d.id, d);
+    }
+    const baseOfficial = OFFICIAL_DRAWS
+      .filter((d) => !delIds[d.id] && !overrideMap.has(d.id));
+    const userDraws = Array.from(overrideMap.values());
     state.draws = Engine.sortDrawsDesc([...userDraws, ...baseOfficial]);
     state.savedAiDraws = merged.savedAiDraws || [];
     state.dayPicks = Engine.normalizeDayPicksMap(merged.dayPicks || {});
@@ -863,7 +869,10 @@
           <div class="history-row">
             <div class="history-top">
               <span><strong>${escapeHtml(d.game)}</strong> · ${escapeHtml(d.date)} (${escapeHtml(d.slot || '18h00')})${numLabel} ${tag}</span>
-              <button class="btn btn-ghost btn-sm" data-del-draw="${escapeHtml(d.id)}" title="Supprimer">✕</button>
+              <div class="btn-group">
+                <button class="btn btn-ghost btn-sm" data-edit-draw="${escapeHtml(d.id)}" title="Modifier">✏️</button>
+                <button class="btn btn-ghost btn-sm" data-del-draw="${escapeHtml(d.id)}" title="Supprimer">✕</button>
+              </div>
             </div>
             ${renderBallsHtml(d.numbers, { small: true })}
             ${secondRow}
@@ -873,8 +882,17 @@
       })
       .join('');
 
+    list.querySelectorAll('[data-edit-draw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startEditDraw(btn.dataset.editDraw);
+      });
+    });
+
     list.querySelectorAll('[data-del-draw]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (state.editingDrawId === btn.dataset.delDraw) {
+          resetDrawForm();
+        }
         recordDeletedId(btn.dataset.delDraw);
         state.draws = state.draws.filter((d) => d.id !== btn.dataset.delDraw);
         saveDraws();
@@ -882,6 +900,41 @@
         markPendingSync();
       });
     });
+  }
+
+  function startEditDraw(drawId) {
+    const draw = state.draws.find((d) => d.id === drawId);
+    if (!draw) return;
+    state.editingDrawId = drawId;
+    $('drawFormTitle').textContent = `✏️ Modifier : ${draw.game} (${draw.date})`;
+    $('btnCancelEditDraw').classList.remove('hidden');
+    $('btnSubmitDraw').textContent = '💾 Enregistrer la modification';
+
+    $('drawDate').value = draw.date || toLocalYmd(new Date());
+    if (Array.from($('drawGame').options).some((opt) => opt.value === draw.game)) {
+      $('drawGame').value = draw.game;
+    }
+    $('drawSlot').value = draw.slot || '18h00';
+    $('drawBonus').value = draw.bonus ? String(draw.bonus) : '';
+    $('drawNumbers').value = (draw.numbers || []).join(' ');
+    $('drawSecondNumbers').value = Array.isArray(draw.secondNumbers) ? draw.secondNumbers.join(' ') : '';
+
+    const formEl = $('addDrawForm');
+    if (formEl && formEl.scrollIntoView) {
+      formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    $('drawNumbers').focus();
+  }
+
+  function resetDrawForm() {
+    state.editingDrawId = null;
+    $('drawFormTitle').textContent = 'Ajouter un tirage officiel LONATO';
+    $('btnCancelEditDraw').classList.add('hidden');
+    $('btnSubmitDraw').textContent = '➕ Enregistrer ce tirage';
+    $('drawDate').value = toLocalYmd(new Date());
+    $('drawBonus').value = '';
+    $('drawNumbers').value = '';
+    $('drawSecondNumbers').value = '';
   }
 
   function downloadFile(filename, content, mime) {
@@ -1041,6 +1094,8 @@
     });
 
     // Historique
+    $('btnCancelEditDraw').addEventListener('click', resetDrawForm);
+
     $('addDrawForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const nums = parseNumberList($('drawNumbers').value);
@@ -1048,8 +1103,43 @@
         showToast('Veuillez saisir exactement 5 numéros distincts entre 1 et 90.');
         return;
       }
+      const secondRaw = $('drawSecondNumbers').value.trim();
+      let secondNumbers = null;
+      if (secondRaw) {
+        secondNumbers = parseNumberList(secondRaw);
+        if (secondNumbers.length !== 5) {
+          showToast('La 2e série Double Chance doit contenir exactement 5 numéros distincts (ou rester vide).');
+          return;
+        }
+      }
+
       const bonusRaw = $('drawBonus').value ? Number($('drawBonus').value) : null;
       const bonus = bonusRaw && bonusRaw >= 1 && bonusRaw <= 90 && !nums.includes(bonusRaw) ? bonusRaw : null;
+
+      if (state.editingDrawId) {
+        const idx = state.draws.findIndex((d) => d.id === state.editingDrawId);
+        if (idx !== -1) {
+          const existing = state.draws[idx];
+          state.draws[idx] = {
+            ...existing,
+            date: $('drawDate').value,
+            game: $('drawGame').value,
+            slot: $('drawSlot').value,
+            numbers: nums,
+            secondNumbers: secondNumbers || undefined,
+            bonus,
+            updatedAt: new Date().toISOString(),
+            isDemo: false
+          };
+          if (!secondNumbers) delete state.draws[idx].secondNumbers;
+        }
+        saveDraws();
+        resetDrawForm();
+        refreshAllViews();
+        markPendingSync();
+        showToast('Tirage modifié et enregistré !');
+        return;
+      }
 
       state.draws.unshift({
         id: `draw-${Date.now()}`,
@@ -1057,13 +1147,13 @@
         game: $('drawGame').value,
         slot: $('drawSlot').value,
         numbers: nums,
+        ...(secondNumbers ? { secondNumbers } : {}),
         bonus,
         createdAt: new Date().toISOString(),
         isDemo: false
       });
       saveDraws();
-      $('drawNumbers').value = '';
-      $('drawBonus').value = '';
+      resetDrawForm();
       refreshAllViews();
       markPendingSync();
       showToast('Tirage ajouté à la base locale !');
@@ -1122,6 +1212,7 @@
         state.draws = [...imported, ...state.draws];
         saveDraws();
         refreshAllViews();
+        markPendingSync();
         showToast(`${imported.length} tirage(s) importé(s) depuis ${file.name} !`);
       };
       reader.readAsText(file);
