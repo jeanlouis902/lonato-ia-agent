@@ -49,10 +49,26 @@
 
             <div class="day-picker-section">
               <div class="day-picker-header">
-                <label>Jour du tirage (LONATO)</label>
-                <span id="selectedDayInfo" class="chip">Tous les jours</span>
+                <label>Calendrier des tirages (LONATO)</label>
+                <span id="selectedDayInfo" class="chip">Aujourd’hui</span>
               </div>
-              <div id="daySelector" class="day-selector" role="group" aria-label="Choisir un jour de la semaine"></div>
+
+              <div class="calendar-toolbar">
+                <div class="calendar-nav">
+                  <button type="button" id="calPrevMonth" class="btn btn-ghost btn-sm" title="Mois précédent">◀</button>
+                  <strong id="calMonthTitle" class="cal-month-title">Décembre 2026</strong>
+                  <button type="button" id="calNextMonth" class="btn btn-ghost btn-sm" title="Mois suivant">▶</button>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="btnCalToday" class="btn btn-ghost btn-sm">Aujourd’hui</button>
+                  <button type="button" id="btnCalAllDays" class="btn btn-ghost btn-sm">Tous les jours</button>
+                </div>
+              </div>
+
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
+              </div>
+              <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Calendrier pour sélectionner les jours"></div>
             </div>
 
             <div class="form-grid">
@@ -153,8 +169,25 @@
             <div id="generatorResults" class="results-list">
               <div class="empty-state">
                 <p>Configurez votre pari LONATO à gauche et cliquez sur <strong>Tirer mes numéros</strong>.</p>
-                <p class="muted">L’Agent IA analysera votre historique local et justifiera chaque boule sélectionnée.</p>
+                <p class="muted">Chaque tirage donné par l’IA est enregistré automatiquement pour le jour choisi dans le calendrier.</p>
               </div>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="saved-ai-section">
+              <div class="card-header" style="margin-bottom:0.65rem;">
+                <div>
+                  <h3 id="savedAiTitle" style="margin:0;font-size:1rem;">📌 Tirages IA enregistrés</h3>
+                  <p class="muted" id="savedAiSubtitle">Enregistrés automatiquement par date</p>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="btnSavedScopeDay" class="btn btn-secondary btn-sm">Ce jour</button>
+                  <button type="button" id="btnSavedScopeAll" class="btn btn-ghost btn-sm">Tous</button>
+                  <button type="button" id="btnClearSavedAi" class="btn btn-danger-ghost btn-sm" title="Vider">🗑️</button>
+                </div>
+              </div>
+              <div id="savedAiList" class="saved-ai-list"></div>
             </div>
           </div>
         </div>

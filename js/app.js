@@ -7,12 +7,32 @@
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
   const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v5';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
+  const STORAGE_SAVED_AI = 'lonato_ia_saved_ai_draws_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
 
+  function toLocalYmd(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatFrDate(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || '';
+    const [y, m, d] = ymd.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  const now = new Date();
   const state = {
     draws: [],
     dayPicks: {},
-    selectedDay: String(new Date().getDay()),
+    savedAiDraws: [],
+    savedAiScope: 'day',
+    selectedDate: toLocalYmd(now),
+    calendarYear: now.getFullYear(),
+    calendarMonth: now.getMonth(),
+    selectedDay: String(now.getDay()),
     lastResults: []
   };
 
@@ -83,6 +103,13 @@
     } catch {
       state.dayPicks = {};
     }
+
+    try {
+      const savedAi = localStorage.getItem(STORAGE_SAVED_AI);
+      state.savedAiDraws = savedAi ? JSON.parse(savedAi) : [];
+    } catch {
+      state.savedAiDraws = [];
+    }
   }
 
   function saveDraws() {
@@ -91,6 +118,10 @@
 
   function saveDayPicks() {
     localStorage.setItem(STORAGE_DAY_PICKS, JSON.stringify(state.dayPicks));
+  }
+
+  function saveAiDrawsStorage() {
+    localStorage.setItem(STORAGE_SAVED_AI, JSON.stringify(state.savedAiDraws));
   }
 
   function parseNumberList(str) {
@@ -205,33 +236,68 @@
     return DAYS_OF_WEEK.find((d) => String(d.dayIndex) === String(state.selectedDay)) || null;
   }
 
-  function renderDaySelector() {
-    const container = $('daySelector');
-    const todayIdx = String(new Date().getDay());
+  function renderCalendar() {
+    const grid = $('calendarGrid');
+    const monthTitle = $('calMonthTitle');
+    const year = state.calendarYear;
+    const month = state.calendarMonth;
 
-    const pills = [
-      `<button type="button" class="day-pill ${state.selectedDay === 'all' ? 'active' : ''}" data-day="all">Tous<small>5/90</small></button>`,
-      ...DAYS_OF_WEEK.map((d) => {
-        const isActive = String(d.dayIndex) === String(state.selectedDay);
-        const isToday = String(d.dayIndex) === todayIdx;
-        const shortGame = d.defaultGame.replace('Loto ', '');
-        return `<button type="button" class="day-pill ${isActive ? 'active' : ''} ${isToday ? 'is-today' : ''}" data-day="${d.dayIndex}" title="${escapeHtml(d.name)} · ${escapeHtml(d.defaultGame)}">${escapeHtml(d.short)}<small>${escapeHtml(shortGame)}</small></button>`;
-      })
-    ];
-    container.innerHTML = pills.join('');
+    const monthDate = new Date(year, month, 1);
+    monthTitle.textContent = monthDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+    const todayYmd = toLocalYmd(new Date());
+    const savedDatesSet = new Set(state.savedAiDraws.map((item) => item.date));
+
+    // Lundi = 0 .. Dimanche = 6
+    const firstWeekday = (monthDate.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push('<span class="cal-cell is-empty" aria-hidden="true"></span>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const ymd = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const isSelected = state.selectedDate === ymd;
+      const isToday = todayYmd === ymd;
+      const hasSaved = savedDatesSet.has(ymd);
+      const cls = ['cal-cell', isSelected ? 'is-selected' : '', isToday ? 'is-today' : '']
+        .filter(Boolean)
+        .join(' ');
+      const dot = hasSaved ? '<span class="cal-dot" title="Tirage(s) IA enregistré(s)"></span>' : '';
+      cells.push(`<button type="button" class="${cls}" data-cal-date="${ymd}" aria-pressed="${isSelected}">${day}${dot}</button>`);
+    }
+
+    grid.innerHTML = cells.join('');
 
     const info = getActiveDayInfo();
-    $('selectedDayInfo').textContent = info ? `${info.name} · ${info.defaultGame}` : 'Tous les jours';
+    if (state.selectedDate && info) {
+      $('selectedDayInfo').textContent = `${info.short} ${formatFrDate(state.selectedDate)} · ${info.defaultGame}`;
+    } else if (info) {
+      $('selectedDayInfo').textContent = `${info.name} · ${info.defaultGame}`;
+    } else {
+      $('selectedDayInfo').textContent = 'Tous les jours';
+    }
 
-    container.querySelectorAll('[data-day]').forEach((btn) => {
+    $('btnCalAllDays').classList.toggle('btn-secondary', state.selectedDate === null);
+    $('btnCalAllDays').classList.toggle('btn-ghost', state.selectedDate !== null);
+
+    grid.querySelectorAll('[data-cal-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectDay(btn.dataset.day);
+        selectDate(btn.dataset.calDate);
       });
     });
   }
 
-  function selectDay(dayVal) {
-    state.selectedDay = String(dayVal);
+  function selectDate(ymd) {
+    state.selectedDate = ymd;
+    const [y, m] = ymd.split('-').map(Number);
+    state.calendarYear = y;
+    state.calendarMonth = m - 1;
+    const dayIdx = Engine.getDayOfWeekIndex(ymd);
+    state.selectedDay = dayIdx >= 0 ? String(dayIdx) : 'all';
+
     const info = getActiveDayInfo();
     if (info) {
       $('genGame').value = info.defaultGame;
@@ -240,8 +306,20 @@
       $('genGame').value = 'all';
       $('optFilterByDay').checked = false;
     }
-    renderDaySelector();
+
+    renderCalendar();
     renderManualDayPicks();
+    renderSavedAiDraws();
+  }
+
+  function selectAllDays() {
+    state.selectedDate = null;
+    state.selectedDay = 'all';
+    $('genGame').value = 'all';
+    $('optFilterByDay').checked = false;
+    renderCalendar();
+    renderManualDayPicks();
+    renderSavedAiDraws();
   }
 
   function renderManualDayPicks() {
@@ -305,6 +383,92 @@
     };
   }
 
+  function saveAiSelections(selections, customDate = null) {
+    if (!Array.isArray(selections) || selections.length === 0) return;
+    const targetDate = customDate || state.selectedDate || toLocalYmd(new Date());
+    const entries = selections.map((sel) => ({
+      id: sel.id || `saved-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      date: targetDate,
+      createdAt: sel.timestamp || new Date().toISOString(),
+      game: sel.game || 'Tirage LONATO',
+      modeLabel: sel.modeLabel,
+      strategyLabel: sel.strategyLabel || '',
+      numbers: sel.numbers,
+      bankerNumber: sel.bankerNumber || null,
+      betCost: sel.betCost
+    }));
+    state.savedAiDraws = [...entries.reverse(), ...state.savedAiDraws];
+    saveAiDrawsStorage();
+    renderCalendar();
+    renderSavedAiDraws();
+  }
+
+  function renderSavedAiDraws() {
+    const list = $('savedAiList');
+    const scopeDayBtn = $('btnSavedScopeDay');
+    const scopeAllBtn = $('btnSavedScopeAll');
+    const useDayScope = state.savedAiScope === 'day' && Boolean(state.selectedDate);
+
+    scopeDayBtn.classList.toggle('btn-secondary', useDayScope);
+    scopeDayBtn.classList.toggle('btn-ghost', !useDayScope);
+    scopeAllBtn.classList.toggle('btn-secondary', !useDayScope);
+    scopeAllBtn.classList.toggle('btn-ghost', useDayScope);
+
+    const items = useDayScope
+      ? state.savedAiDraws.filter((item) => item.date === state.selectedDate)
+      : state.savedAiDraws;
+
+    $('savedAiTitle').textContent = `📌 Tirages IA enregistrés (${items.length})`;
+    $('savedAiSubtitle').textContent = useDayScope
+      ? `Tirages enregistrés pour le ${formatFrDate(state.selectedDate)}`
+      : 'Tous vos tirages IA enregistrés';
+
+    if (items.length === 0) {
+      list.innerHTML = useDayScope
+        ? `<p class="muted" style="font-size:0.82rem;">Aucun tirage IA enregistré pour le ${escapeHtml(formatFrDate(state.selectedDate))}. Cliquez sur <strong>Tirer mes numéros</strong> pour en enregistrer un.</p>`
+        : '<p class="muted" style="font-size:0.82rem;">Aucun tirage IA enregistré pour le moment.</p>';
+      return;
+    }
+
+    list.innerHTML = items
+      .map((item) => {
+        const timeStr = item.createdAt
+          ? new Date(item.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        const costText = item.betCost ? `${item.betCost.totalCost.toLocaleString('fr-FR')} FCFA` : '';
+        return `
+          <div class="saved-ai-item">
+            <div class="history-top">
+              <span><strong>${escapeHtml(formatFrDate(item.date))}</strong> ${timeStr ? `(${escapeHtml(timeStr)})` : ''} · ${escapeHtml(item.game)}</span>
+              <div class="btn-group">
+                <button type="button" class="btn btn-ghost btn-sm" data-copy-saved="${escapeHtml(item.id)}" title="Copier">📋</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-del-saved="${escapeHtml(item.id)}" title="Supprimer">✕</button>
+              </div>
+            </div>
+            <div class="muted" style="font-size:0.78rem;">${escapeHtml(item.modeLabel)}${costText ? ` · ${escapeHtml(costText)}` : ''}</div>
+            ${renderBallsHtml(item.numbers, { bankerNumber: item.bankerNumber, small: true })}
+          </div>
+        `;
+      })
+      .join('');
+
+    list.querySelectorAll('[data-copy-saved]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = state.savedAiDraws.find((x) => x.id === btn.dataset.copySaved);
+        if (found) copySelectionText(`${formatFrDate(found.date)} · ${found.game} (${found.modeLabel}) : ${found.numbers.join(' - ')}`);
+      });
+    });
+
+    list.querySelectorAll('[data-del-saved]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.savedAiDraws = state.savedAiDraws.filter((x) => x.id !== btn.dataset.delSaved);
+        saveAiDrawsStorage();
+        renderCalendar();
+        renderSavedAiDraws();
+      });
+    });
+  }
+
   function runGeneration(countProposals) {
     const cfg = buildGeneratorConfig();
     const results = [];
@@ -312,7 +476,10 @@
       results.push(Engine.generateSelection(state.draws, cfg));
     }
     state.lastResults = results;
+    saveAiSelections(results);
     renderGeneratorResults();
+    const dateLabel = state.selectedDate ? formatFrDate(state.selectedDate) : formatFrDate(toLocalYmd(new Date()));
+    showToast(`${results.length} tirage(s) enregistré(s) pour le ${dateLabel} !`);
   }
 
   async function copySelectionText(text) {
@@ -408,8 +575,13 @@
 
     const localResult = Engine.handleAgentMessage(trimmed, state.draws, {
       gameFilter: 'all',
+      dayFilter: state.selectedDay,
       unitStake: Number($('genStake').value) || 100
     });
+
+    if (localResult.selection) {
+      saveAiSelections([localResult.selection]);
+    }
 
     const apiKey = localStorage.getItem(STORAGE_API_KEY);
     if (apiKey) {
@@ -501,6 +673,55 @@
 
     $('btnGenerateOne').addEventListener('click', () => runGeneration(1));
     $('btnGenerateBatch').addEventListener('click', () => runGeneration(3));
+
+    $('calPrevMonth').addEventListener('click', () => {
+      state.calendarMonth -= 1;
+      if (state.calendarMonth < 0) {
+        state.calendarMonth = 11;
+        state.calendarYear -= 1;
+      }
+      renderCalendar();
+    });
+
+    $('calNextMonth').addEventListener('click', () => {
+      state.calendarMonth += 1;
+      if (state.calendarMonth > 11) {
+        state.calendarMonth = 0;
+        state.calendarYear += 1;
+      }
+      renderCalendar();
+    });
+
+    $('btnCalToday').addEventListener('click', () => {
+      selectDate(toLocalYmd(new Date()));
+    });
+
+    $('btnCalAllDays').addEventListener('click', () => {
+      selectAllDays();
+    });
+
+    $('btnSavedScopeDay').addEventListener('click', () => {
+      state.savedAiScope = 'day';
+      renderSavedAiDraws();
+    });
+
+    $('btnSavedScopeAll').addEventListener('click', () => {
+      state.savedAiScope = 'all';
+      renderSavedAiDraws();
+    });
+
+    $('btnClearSavedAi').addEventListener('click', () => {
+      if (state.savedAiScope === 'day' && state.selectedDate) {
+        state.savedAiDraws = state.savedAiDraws.filter((x) => x.date !== state.selectedDate);
+        showToast(`Tirages IA du ${formatFrDate(state.selectedDate)} effacés.`);
+      } else {
+        state.savedAiDraws = [];
+        showToast('Tous les tirages IA enregistrés ont été effacés.');
+      }
+      saveAiDrawsStorage();
+      renderCalendar();
+      renderSavedAiDraws();
+    });
 
     $('btnToggleManualGrid').addEventListener('click', () => {
       $('manualBallGrid').classList.toggle('hidden');
@@ -682,7 +903,7 @@
   function init() {
     loadState();
     populateSelects();
-    selectDay(state.selectedDay);
+    selectDate(state.selectedDate);
     syncGeneratorControls();
     bindEvents();
     refreshAllViews();
