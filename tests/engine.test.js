@@ -201,3 +201,18 @@ test('evaluateAiDraws calcule reussites, echecs, en attente et taux % (y compris
   assert.equal(report.evaluations[2].status, 'win');
   assert.equal(report.evaluations[3].status, 'pending');
 });
+
+test('removePendingAiDraws supprime uniquement les tirages IA en attente', () => {
+  const aiDraws = [
+    { id: 'ai-win', date: '2026-12-03', game: 'Loto Million', modeId: 'nap2', numbers: [10, 20] },
+    { id: 'ai-wait-1', date: '2026-12-04', game: 'Loto Kadoo', modeId: 'nap2', numbers: [7, 42] },
+    { id: 'ai-wait-2', date: '2026-12-08', game: 'Loto Cash', modeId: 'nap2', numbers: [32, 61] }
+  ];
+  const officialDraws = [
+    { id: 'off-1', date: '2026-12-03', game: 'Loto Million', numbers: [10, 20, 30, 40, 50] }
+  ];
+
+  const { kept, removedIds } = Engine.removePendingAiDraws(aiDraws, officialDraws);
+  assert.deepEqual(kept.map((x) => x.id), ['ai-win']);
+  assert.deepEqual(removedIds, ['ai-wait-1', 'ai-wait-2']);
+});

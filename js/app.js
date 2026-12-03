@@ -650,6 +650,17 @@
     markPendingSync();
   }
 
+  function deleteSavedAiDrawById(id) {
+    if (!id) return;
+    recordDeletedId(id);
+    state.savedAiDraws = state.savedAiDraws.filter((x) => x.id !== id);
+    saveAiDrawsStorage();
+    renderCalendar();
+    renderSavedAiDraws();
+    renderPerformance();
+    markPendingSync();
+  }
+
   function renderSavedAiDraws() {
     const list = $('savedAiList');
     const scopeDayBtn = $('btnSavedScopeDay');
@@ -708,12 +719,7 @@
 
     list.querySelectorAll('[data-del-saved]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        recordDeletedId(btn.dataset.delSaved);
-        state.savedAiDraws = state.savedAiDraws.filter((x) => x.id !== btn.dataset.delSaved);
-        saveAiDrawsStorage();
-        renderCalendar();
-        renderSavedAiDraws();
-        markPendingSync();
+        deleteSavedAiDrawById(btn.dataset.delSaved);
       });
     });
   }
@@ -1003,6 +1009,12 @@
       byGameBox.classList.add('hidden');
     }
 
+    const clearPendingBtn = $('btnClearPendingAi');
+    if (clearPendingBtn) {
+      clearPendingBtn.classList.toggle('hidden', summary.pendingCount === 0);
+      clearPendingBtn.textContent = `🗑️ Annuler les en attente (${summary.pendingCount})`;
+    }
+
     document.querySelectorAll('.perf-filter-btn').forEach((btn) => {
       const active = btn.dataset.perfFilter === state.perfFilter;
       btn.classList.toggle('btn-secondary', active);
@@ -1045,7 +1057,10 @@
           <div class="perf-card ${cardCls}">
             <div class="history-top">
               <span><strong>${escapeHtml(formatFrDate(it.date))}</strong> · ${escapeHtml(it.game)} · ${escapeHtml(it.modeLabel)}</span>
-              ${verdictBadge}
+              <div class="btn-group">
+                ${verdictBadge}
+                <button type="button" class="btn btn-ghost btn-sm" data-del-perf-ai="${escapeHtml(it.id)}" title="Annuler ce tirage IA">✕</button>
+              </div>
             </div>
             <div class="perf-compare">
               <div>
@@ -1059,6 +1074,13 @@
         `;
       })
       .join('');
+
+    list.querySelectorAll('[data-del-perf-ai]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deleteSavedAiDrawById(btn.dataset.delPerfAi);
+        showToast('Tirage IA annulé.');
+      });
+    });
   }
 
   function refreshAllViews() {
@@ -1135,6 +1157,25 @@
       });
     });
 
+    $('btnClearPendingAi').addEventListener('click', () => {
+      const { kept, removedIds } = Engine.removePendingAiDraws(state.savedAiDraws, state.draws);
+      const removedCount = state.savedAiDraws.length - kept.length;
+      if (removedCount === 0) {
+        showToast('Aucun tirage IA en attente à annuler.');
+        return;
+      }
+      for (const id of removedIds) {
+        recordDeletedId(id);
+      }
+      state.savedAiDraws = kept;
+      saveAiDrawsStorage();
+      renderCalendar();
+      renderSavedAiDraws();
+      renderPerformance();
+      markPendingSync();
+      showToast(`${removedCount} tirage(s) IA en attente annulé(s).`);
+    });
+
     $('btnClearSavedAi').addEventListener('click', () => {
       if (state.savedAiScope === 'day' && state.selectedDate) {
         state.savedAiDraws.filter((x) => x.date === state.selectedDate).forEach((x) => recordDeletedId(x.id));
@@ -1148,6 +1189,7 @@
       saveAiDrawsStorage();
       renderCalendar();
       renderSavedAiDraws();
+      renderPerformance();
       markPendingSync();
     });
 

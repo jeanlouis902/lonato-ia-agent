@@ -974,6 +974,28 @@
     };
   }
 
+  /**
+   * Sépare les tirages IA déjà vérifiés de ceux encore en attente de résultat officiel.
+   */
+  function removePendingAiDraws(savedAiDraws = [], officialDraws = []) {
+    const summary = evaluateAiDraws(savedAiDraws, officialDraws);
+    const pendingItems = new Set(
+      summary.evaluations
+        .filter((ev) => ev.status === 'pending')
+        .map((ev) => ev.item)
+    );
+    const kept = [];
+    const removedIds = [];
+    for (const item of savedAiDraws || []) {
+      if (pendingItems.has(item)) {
+        if (item && item.id) removedIds.push(item.id);
+      } else {
+        kept.push(item);
+      }
+    }
+    return { kept, removedIds };
+  }
+
   return {
     MIN_BALL,
     MAX_BALL,
@@ -991,6 +1013,7 @@
     mergeSyncPayloads,
     inferModeId,
     verifyDrawAgainstOfficial,
-    evaluateAiDraws
+    evaluateAiDraws,
+    removePendingAiDraws
   };
 });
