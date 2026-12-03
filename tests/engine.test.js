@@ -119,4 +119,12 @@ test('OFFICIAL_DRAWS contient 839 tirages (Cash + Boom + Benz + Detente) et pars
   assert.deepEqual(waImport[0].numbers, [51, 45, 57, 16, 7]);
   assert.equal(waImport[1].drawNumber, 65);
   assert.deepEqual(waImport[1].numbers, [79, 3, 29, 24, 28]);
+
+  const gameNames = new Set(Data.LONATO_GAMES.map((g) => g.name));
+  ['Loto Matinal', 'Lotto Diamant', 'Loto Gold', 'Loto Cash', 'Loto Boom', 'Loto Benz', 'Loto Prestige', 'Loto Million', 'Loto Super', 'Loto Kadoo', 'Loto King', 'Loto Sam', 'Loto Bingo', 'Loto Détente'].forEach((name) => {
+    assert.ok(gameNames.has(name), `Jeu manquant: ${name}`);
+  });
+  const sunday = Data.DAYS_OF_WEEK.find((d) => d.dayIndex === 0);
+  assert.equal(sunday.slots.length, 1);
+  assert.equal(sunday.slots[0].slot, '16h00');
 });

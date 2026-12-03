@@ -272,10 +272,12 @@
     grid.innerHTML = cells.join('');
 
     const info = getActiveDayInfo();
+    const activeGame = $('genGame') ? $('genGame').value : (info ? info.defaultGame : 'all');
+    const gameLabel = activeGame !== 'all' ? activeGame : (info ? info.defaultGame : 'Tous les jeux');
     if (state.selectedDate && info) {
-      $('selectedDayInfo').textContent = `${info.short} ${formatFrDate(state.selectedDate)} · ${info.defaultGame}`;
+      $('selectedDayInfo').textContent = `${info.short} ${formatFrDate(state.selectedDate)} · ${gameLabel}`;
     } else if (info) {
-      $('selectedDayInfo').textContent = `${info.name} · ${info.defaultGame}`;
+      $('selectedDayInfo').textContent = `${info.name} · ${gameLabel}`;
     } else {
       $('selectedDayInfo').textContent = 'Tous les jours';
     }
@@ -286,6 +288,48 @@
     grid.querySelectorAll('[data-cal-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectDate(btn.dataset.calDate);
+      });
+    });
+
+    renderDaySlots();
+  }
+
+  function renderDaySlots() {
+    const box = $('daySlotsBox');
+    const pills = $('daySlotsPills');
+    const label = $('daySlotsLabel');
+    const info = getActiveDayInfo();
+
+    if (!info || !Array.isArray(info.slots)) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    box.classList.remove('hidden');
+    const currentGame = $('genGame').value;
+
+    if (info.dayIndex === 0) {
+      label.textContent = 'Dimanche : pas de tirage à 13h00 ni 18h00 (tirage unique à 16h00)';
+    } else {
+      label.textContent = `Créneaux du ${info.name} (09h00 · 13h00 · 18h00) :`;
+    }
+
+    pills.innerHTML = info.slots
+      .map((s) => {
+        const isActive = currentGame === s.game;
+        return `<button type="button" class="slot-pill ${isActive ? 'active' : ''}" data-slot-game="${escapeHtml(s.game)}" data-slot-time="${escapeHtml(s.slot)}">
+          <span>${escapeHtml(s.slot)}</span>
+          <small>${escapeHtml(s.game)}</small>
+        </button>`;
+      })
+      .join('');
+
+    pills.querySelectorAll('[data-slot-game]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.preferredSlot = btn.dataset.slotTime;
+        $('genGame').value = btn.dataset.slotGame;
+        renderCalendar();
+        renderManualDayPicks();
       });
     });
   }
@@ -300,7 +344,10 @@
 
     const info = getActiveDayInfo();
     if (info) {
-      $('genGame').value = info.defaultGame;
+      const slotMatch = state.preferredSlot && info.slots
+        ? info.slots.find((s) => s.slot === state.preferredSlot)
+        : null;
+      $('genGame').value = slotMatch ? slotMatch.game : info.defaultGame;
       $('optFilterByDay').checked = true;
     } else {
       $('genGame').value = 'all';
@@ -669,6 +716,11 @@
     ['genMode', 'genStrategy', 'genCount', 'genStake'].forEach((id) => {
       $(id).addEventListener('input', syncGeneratorControls);
       $(id).addEventListener('change', syncGeneratorControls);
+    });
+
+    $('genGame').addEventListener('change', () => {
+      renderCalendar();
+      renderManualDayPicks();
     });
 
     $('btnGenerateOne').addEventListener('click', () => runGeneration(1));

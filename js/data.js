@@ -12,17 +12,20 @@
    * Note : Les jours et horaires peuvent évoluer selon le calendrier officiel de la LONATO.
    */
   const LONATO_GAMES = [
-    { id: 'loto-matinal', name: 'Loto Matinal', schedule: 'Quotidien · 09h00', type: '5/90 (Double Chance possible)' },
-    { id: 'loto-detente', name: 'Loto Détente', schedule: 'Dimanche · 16h00', type: '5/90 (Double Chance · 10 boules)' },
+    { id: 'loto-matinal', name: 'Loto Matinal', schedule: 'Lun–Sam · 09h00', type: '5/90 Classique' },
+    { id: 'loto-diamant', name: 'Lotto Diamant', schedule: 'Lundi · 13h00', type: '5/90 (+ Bonus possible)' },
     { id: 'loto-gold', name: 'Loto Gold', schedule: 'Lundi · 18h00', type: '5/90 Classique' },
     { id: 'loto-cash', name: 'Loto Cash', schedule: 'Mardi · 13h00', type: '5/90 Classique' },
     { id: 'loto-boom', name: 'Loto Boom', schedule: 'Mardi · 18h00', type: '5/90 Classique' },
     { id: 'loto-benz', name: 'Loto Benz', schedule: 'Mercredi · 13h00', type: '5/90 Classique' },
+    { id: 'loto-prestige', name: 'Loto Prestige', schedule: 'Mercredi · 18h00', type: '5/90 Classique' },
+    { id: 'loto-million', name: 'Loto Million', schedule: 'Jeudi · 13h00', type: '5/90 Classique' },
     { id: 'loto-super', name: 'Loto Super', schedule: 'Jeudi · 18h00', type: '5/90 Classique' },
     { id: 'loto-kadoo', name: 'Loto Kadoo', schedule: 'Vendredi · 13h00', type: '5/90 (+ Bonus possible)' },
+    { id: 'loto-king', name: 'Loto King', schedule: 'Vendredi · 18h00', type: '5/90 Classique' },
     { id: 'loto-sam', name: 'Loto Sam', schedule: 'Samedi · 13h00', type: '5/90 Classique' },
     { id: 'loto-bingo', name: 'Loto Bingo', schedule: 'Samedi · 18h00', type: '5/90 Classique' },
-    { id: 'loto-diamant', name: 'Lotto Diamant', schedule: 'Tirages spéciaux · 18h00', type: '5/90 (+ Bonus possible)' }
+    { id: 'loto-detente', name: 'Loto Détente', schedule: 'Dimanche · 16h00', type: '5/90 (Double Chance · 10 boules)' }
   ];
 
   /**
@@ -1014,13 +1017,60 @@
   ];
 
   const DAYS_OF_WEEK = [
-    { dayIndex: 1, short: 'Lun', name: 'Lundi', defaultGame: 'Loto Gold' },
-    { dayIndex: 2, short: 'Mar', name: 'Mardi', defaultGame: 'Loto Cash' },
-    { dayIndex: 3, short: 'Mer', name: 'Mercredi', defaultGame: 'Loto Benz' },
-    { dayIndex: 4, short: 'Jeu', name: 'Jeudi', defaultGame: 'Loto Super' },
-    { dayIndex: 5, short: 'Ven', name: 'Vendredi', defaultGame: 'Loto Kadoo' },
-    { dayIndex: 6, short: 'Sam', name: 'Samedi', defaultGame: 'Loto Sam' },
-    { dayIndex: 0, short: 'Dim', name: 'Dimanche', defaultGame: 'Loto Détente' }
+    {
+      dayIndex: 1, short: 'Lun', name: 'Lundi', defaultGame: 'Loto Gold',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Lotto Diamant' },
+        { slot: '18h00', game: 'Loto Gold' }
+      ]
+    },
+    {
+      dayIndex: 2, short: 'Mar', name: 'Mardi', defaultGame: 'Loto Cash',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Loto Cash' },
+        { slot: '18h00', game: 'Loto Boom' }
+      ]
+    },
+    {
+      dayIndex: 3, short: 'Mer', name: 'Mercredi', defaultGame: 'Loto Benz',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Loto Benz' },
+        { slot: '18h00', game: 'Loto Prestige' }
+      ]
+    },
+    {
+      dayIndex: 4, short: 'Jeu', name: 'Jeudi', defaultGame: 'Loto Super',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Loto Million' },
+        { slot: '18h00', game: 'Loto Super' }
+      ]
+    },
+    {
+      dayIndex: 5, short: 'Ven', name: 'Vendredi', defaultGame: 'Loto Kadoo',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Loto Kadoo' },
+        { slot: '18h00', game: 'Loto King' }
+      ]
+    },
+    {
+      dayIndex: 6, short: 'Sam', name: 'Samedi', defaultGame: 'Loto Sam',
+      slots: [
+        { slot: '09h00', game: 'Loto Matinal' },
+        { slot: '13h00', game: 'Loto Sam' },
+        { slot: '18h00', game: 'Loto Bingo' }
+      ]
+    },
+    {
+      dayIndex: 0, short: 'Dim', name: 'Dimanche', defaultGame: 'Loto Détente',
+      slots: [
+        { slot: '16h00', game: 'Loto Détente' }
+      ]
+    }
   ];
 
   return {

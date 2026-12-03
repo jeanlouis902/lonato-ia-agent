@@ -69,6 +69,11 @@
                 <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
               </div>
               <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Calendrier pour sélectionner les jours"></div>
+
+              <div id="daySlotsBox" class="day-slots-box">
+                <span class="field-hint" id="daySlotsLabel">Créneaux du jour :</span>
+                <div id="daySlotsPills" class="day-slots-pills"></div>
+              </div>
             </div>
 
             <div class="form-grid">
@@ -255,6 +260,7 @@
                 <select id="drawSlot">
                   <option value="09h00">09h00</option>
                   <option value="13h00">13h00</option>
+                  <option value="16h00">16h00</option>
                   <option value="18h00" selected>18h00</option>
                 </select>
               </div>
