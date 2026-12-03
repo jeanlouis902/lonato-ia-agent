@@ -756,6 +756,92 @@
     };
   }
 
+  /**
+   * Fusionne deux états locaux/distants sans perte (offline-first).
+   */
+  function normalizeDayPicksMap(rawPicks) {
+    const out = {};
+    if (!rawPicks || typeof rawPicks !== 'object') return out;
+    for (const [k, v] of Object.entries(rawPicks)) {
+      if (Array.isArray(v)) {
+        out[k] = { numbers: sanitizeNumbers(v), updatedAt: '1970-01-01T00:00:00.000Z' };
+      } else if (v && typeof v === 'object' && Array.isArray(v.numbers)) {
+        out[k] = {
+          numbers: sanitizeNumbers(v.numbers),
+          updatedAt: String(v.updatedAt || '1970-01-01T00:00:00.000Z')
+        };
+      }
+    }
+    return out;
+  }
+
+  function mergeSyncPayloads(localPayload = {}, remotePayload = {}) {
+    const deletedIds = {};
+    const collectDeleted = (src) => {
+      if (!src || typeof src !== 'object') return;
+      for (const [id, ts] of Object.entries(src)) {
+        const prev = deletedIds[id];
+        if (!prev || String(ts) > String(prev)) {
+          deletedIds[id] = String(ts);
+        }
+      }
+    };
+    collectDeleted(localPayload.deletedIds);
+    collectDeleted(remotePayload.deletedIds);
+
+    const mergeById = (arrA = [], arrB = [], getTime) => {
+      const map = new Map();
+      for (const item of [...(arrA || []), ...(arrB || [])]) {
+        if (!item || !item.id) continue;
+        const delTs = deletedIds[item.id];
+        const itemTs = String(getTime(item) || '');
+        if (delTs && (!itemTs || delTs >= itemTs)) {
+          continue;
+        }
+        const existing = map.get(item.id);
+        if (!existing || itemTs > String(getTime(existing) || '')) {
+          map.set(item.id, item);
+        }
+      }
+      return Array.from(map.values());
+    };
+
+    const savedAiDraws = mergeById(
+      localPayload.savedAiDraws,
+      remotePayload.savedAiDraws,
+      (x) => x.createdAt || x.date || ''
+    ).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+
+    const userDraws = sortDrawsDesc(
+      mergeById(
+        localPayload.userDraws,
+        remotePayload.userDraws,
+        (x) => x.createdAt || x.date || ''
+      )
+    );
+
+    const picksA = normalizeDayPicksMap(localPayload.dayPicks);
+    const picksB = normalizeDayPicksMap(remotePayload.dayPicks);
+    const dayPicks = {};
+    const allKeys = new Set([...Object.keys(picksA), ...Object.keys(picksB)]);
+    for (const k of allKeys) {
+      const a = picksA[k];
+      const b = picksB[k];
+      if (!a) dayPicks[k] = b;
+      else if (!b) dayPicks[k] = a;
+      else dayPicks[k] = String(b.updatedAt) > String(a.updatedAt) ? b : a;
+    }
+
+    return {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      savedAiDraws,
+      userDraws,
+      dayPicks,
+      deletedIds
+    };
+  }
+
   return {
     MIN_BALL,
     MAX_BALL,
@@ -768,6 +854,8 @@
     generateSelection,
     verifyTicket,
     parseImportedDraws,
-    handleAgentMessage
+    handleAgentMessage,
+    normalizeDayPicksMap,
+    mergeSyncPayloads
   };
 });

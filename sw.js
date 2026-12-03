@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lonato-ia-v10';
+const CACHE_NAME = 'lonato-ia-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './icon.svg',
   './js/data.js',
   './js/engine.js',
+  './js/sync.js',
   './js/app.js'
 ];
 

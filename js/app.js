@@ -8,7 +8,10 @@
   const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v5';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_SAVED_AI = 'lonato_ia_saved_ai_draws_v1';
+  const STORAGE_DELETED_IDS = 'lonato_ia_deleted_ids_v1';
+  const STORAGE_SYNC_CFG = 'lonato_ia_sync_cfg_v1';
   const STORAGE_API_KEY = 'lonato_ia_gemini_key';
+  const OFFICIAL_ID_SET = new Set(OFFICIAL_DRAWS.map((d) => d.id));
 
   function toLocalYmd(dateObj) {
     const y = dateObj.getFullYear();
@@ -28,6 +31,9 @@
     draws: [],
     dayPicks: {},
     savedAiDraws: [],
+    deletedIds: {},
+    syncCfg: { token: '', gistId: '', lastSyncAt: null, pending: false },
+    isSyncing: false,
     savedAiScope: 'day',
     selectedDate: toLocalYmd(now),
     calendarYear: now.getFullYear(),
@@ -99,7 +105,7 @@
 
     try {
       const savedPicks = localStorage.getItem(STORAGE_DAY_PICKS);
-      state.dayPicks = savedPicks ? JSON.parse(savedPicks) : {};
+      state.dayPicks = Engine.normalizeDayPicksMap(savedPicks ? JSON.parse(savedPicks) : {});
     } catch {
       state.dayPicks = {};
     }
@@ -109,6 +115,22 @@
       state.savedAiDraws = savedAi ? JSON.parse(savedAi) : [];
     } catch {
       state.savedAiDraws = [];
+    }
+
+    try {
+      const savedDel = localStorage.getItem(STORAGE_DELETED_IDS);
+      state.deletedIds = savedDel ? JSON.parse(savedDel) : {};
+    } catch {
+      state.deletedIds = {};
+    }
+
+    try {
+      const savedCfg = localStorage.getItem(STORAGE_SYNC_CFG);
+      if (savedCfg) {
+        state.syncCfg = { token: '', gistId: '', lastSyncAt: null, pending: false, ...JSON.parse(savedCfg) };
+      }
+    } catch {
+      // ignore
     }
   }
 
@@ -122,6 +144,175 @@
 
   function saveAiDrawsStorage() {
     localStorage.setItem(STORAGE_SAVED_AI, JSON.stringify(state.savedAiDraws));
+  }
+
+  function saveDeletedIds() {
+    localStorage.setItem(STORAGE_DELETED_IDS, JSON.stringify(state.deletedIds));
+  }
+
+  function saveSyncCfg() {
+    localStorage.setItem(STORAGE_SYNC_CFG, JSON.stringify(state.syncCfg));
+  }
+
+  function getDayPicksNumbers(key) {
+    const entry = state.dayPicks[key];
+    if (Array.isArray(entry)) return Engine.sanitizeNumbers(entry);
+    if (entry && Array.isArray(entry.numbers)) return Engine.sanitizeNumbers(entry.numbers);
+    return [];
+  }
+
+  function setDayPicksNumbers(key, nums) {
+    state.dayPicks[key] = {
+      numbers: Engine.sanitizeNumbers(nums),
+      updatedAt: new Date().toISOString()
+    };
+    saveDayPicks();
+    markPendingSync();
+  }
+
+  function recordDeletedId(id) {
+    if (!id) return;
+    state.deletedIds[id] = new Date().toISOString();
+    saveDeletedIds();
+  }
+
+  function buildSyncPayload() {
+    const userDraws = state.draws.filter((d) => !d.isDemo && !OFFICIAL_ID_SET.has(d.id));
+    return {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      savedAiDraws: state.savedAiDraws,
+      userDraws,
+      dayPicks: Engine.normalizeDayPicksMap(state.dayPicks),
+      deletedIds: state.deletedIds
+    };
+  }
+
+  function applyMergedPayload(merged) {
+    const delIds = merged.deletedIds || {};
+    const baseOfficial = OFFICIAL_DRAWS.filter((d) => !delIds[d.id]);
+    const userDraws = (merged.userDraws || []).filter((d) => !OFFICIAL_ID_SET.has(d.id) && !delIds[d.id]);
+    state.draws = Engine.sortDrawsDesc([...userDraws, ...baseOfficial]);
+    state.savedAiDraws = merged.savedAiDraws || [];
+    state.dayPicks = Engine.normalizeDayPicksMap(merged.dayPicks || {});
+    state.deletedIds = delIds;
+
+    saveDraws();
+    saveAiDrawsStorage();
+    saveDayPicks();
+    saveDeletedIds();
+
+    renderCalendar();
+    renderManualDayPicks();
+    renderSavedAiDraws();
+    refreshAllViews();
+  }
+
+  function renderSyncStatus(errorMsg = '') {
+    const pill = $('syncStatusBadge');
+    const netBadge = $('syncNetBadge');
+    const detail = $('syncDetailBox');
+    const summary = $('syncSummaryStats');
+    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+
+    if (netBadge) {
+      netBadge.textContent = online ? 'En ligne' : 'Hors-ligne';
+    }
+
+    if (pill) {
+      pill.classList.remove('is-real', 'is-pending');
+      if (state.isSyncing) {
+        pill.textContent = '🔄 Synchro…';
+        pill.classList.add('is-pending');
+      } else if (!state.syncCfg.token) {
+        pill.textContent = state.syncCfg.pending ? '☁️ Local (non relié)' : '☁️ Synchro locale';
+      } else if (!online || state.syncCfg.pending) {
+        pill.textContent = online ? '☁️ En attente' : '📴 Hors-ligne (en attente)';
+        pill.classList.add('is-pending');
+      } else {
+        pill.textContent = '☁️ Synchronisé';
+        pill.classList.add('is-real');
+      }
+    }
+
+    if (detail) {
+      if (errorMsg) {
+        detail.textContent = `⚠️ ${errorMsg}`;
+      } else if (!state.syncCfg.token) {
+        detail.textContent = 'Synchro GitHub non configurée. Vos tirages restent sauvegardés localement sur cet appareil.';
+      } else {
+        const last = state.syncCfg.lastSyncAt
+          ? new Date(state.syncCfg.lastSyncAt).toLocaleString('fr-FR')
+          : 'Jamais';
+        const pendingNote = state.syncCfg.pending ? ' · Modifications en attente d’envoi' : ' · À jour';
+        detail.textContent = `Connecté au Gist privé (${state.syncCfg.gistId || 'auto'}) · Dernière synchro : ${last}${pendingNote}`;
+      }
+    }
+
+    if (summary) {
+      const userCount = state.draws.filter((d) => !d.isDemo && !OFFICIAL_ID_SET.has(d.id)).length;
+      const daysWithPicks = Object.keys(state.dayPicks).filter((k) => getDayPicksNumbers(k).length > 0).length;
+      summary.innerHTML = `
+        <strong>Contenu prêt à synchroniser :</strong><br/>
+        • ${state.savedAiDraws.length} tirage(s) IA enregistrés dans le calendrier<br/>
+        • ${daysWithPicks} jour(s) avec boules manuelles choisies<br/>
+        • ${userCount} tirage(s) officiel(s) saisi(s) manuellement (+ ${OFFICIAL_DRAWS.length} intégrés)
+      `;
+    }
+  }
+
+  let autoSyncTimer = null;
+  function markPendingSync() {
+    state.syncCfg.pending = true;
+    saveSyncCfg();
+    renderSyncStatus();
+    if (state.syncCfg.token && navigator.onLine) {
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => {
+        runSync(false);
+      }, 1400);
+    }
+  }
+
+  async function runSync(isManual = false) {
+    if (state.isSyncing || !window.LonatoSync) return;
+    const token = (state.syncCfg.token || '').trim();
+    if (!token) {
+      if (isManual) showToast('Saisissez d’abord votre jeton GitHub (scope gist).');
+      return;
+    }
+    if (!navigator.onLine) {
+      renderSyncStatus();
+      if (isManual) showToast('Vous êtes hors-ligne : la synchro démarrera dès le retour d’internet.');
+      return;
+    }
+
+    state.isSyncing = true;
+    renderSyncStatus();
+    try {
+      const res = await window.LonatoSync.syncWithGitHub(
+        token,
+        state.syncCfg.gistId,
+        buildSyncPayload(),
+        Engine.mergeSyncPayloads
+      );
+      state.syncCfg.gistId = res.gistId;
+      state.syncCfg.lastSyncAt = new Date().toISOString();
+      state.syncCfg.pending = false;
+      saveSyncCfg();
+
+      if ($('syncGistIdInput')) $('syncGistIdInput').value = res.gistId;
+      applyMergedPayload(res.merged);
+      state.isSyncing = false;
+      renderSyncStatus();
+      if (isManual) {
+        showToast(res.created ? 'Gist privé créé et synchronisé !' : 'Synchronisation réussie entre vos appareils !');
+      }
+    } catch (err) {
+      state.isSyncing = false;
+      renderSyncStatus(err && err.message ? err.message : 'Erreur de synchronisation.');
+      if (isManual) showToast('Échec de la synchronisation (vérifiez le jeton ou la connexion).');
+    }
   }
 
   function parseNumberList(str) {
@@ -372,7 +563,7 @@
   function renderManualDayPicks() {
     const key = getActiveDayKey();
     const info = getActiveDayInfo();
-    const picks = Engine.sanitizeNumbers(state.dayPicks[key] || []);
+    const picks = getDayPicksNumbers(key);
 
     $('manualDayTitle').textContent = info
       ? `Mes boules choisies · ${info.name} (${info.defaultGame})`
@@ -397,11 +588,10 @@
       grid.querySelectorAll('[data-pick]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const num = Number(btn.dataset.pick);
-          const cur = new Set(Engine.sanitizeNumbers(state.dayPicks[key] || []));
+          const cur = new Set(getDayPicksNumbers(key));
           if (cur.has(num)) cur.delete(num);
           else cur.add(num);
-          state.dayPicks[key] = Array.from(cur).sort((a, b) => a - b);
-          saveDayPicks();
+          setDayPicksNumbers(key, Array.from(cur).sort((a, b) => a - b));
           renderManualDayPicks();
         });
       });
@@ -448,6 +638,7 @@
     saveAiDrawsStorage();
     renderCalendar();
     renderSavedAiDraws();
+    markPendingSync();
   }
 
   function renderSavedAiDraws() {
@@ -508,10 +699,12 @@
 
     list.querySelectorAll('[data-del-saved]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        recordDeletedId(btn.dataset.delSaved);
         state.savedAiDraws = state.savedAiDraws.filter((x) => x.id !== btn.dataset.delSaved);
         saveAiDrawsStorage();
         renderCalendar();
         renderSavedAiDraws();
+        markPendingSync();
       });
     });
   }
@@ -680,9 +873,11 @@
 
     list.querySelectorAll('[data-del-draw]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        recordDeletedId(btn.dataset.delDraw);
         state.draws = state.draws.filter((d) => d.id !== btn.dataset.delDraw);
         saveDraws();
         refreshAllViews();
+        markPendingSync();
       });
     });
   }
@@ -700,6 +895,7 @@
   function refreshAllViews() {
     updateGlobalBadges();
     renderHistory();
+    renderSyncStatus();
   }
 
   // ==================== ÉVÉNEMENTS ====================
@@ -764,15 +960,18 @@
 
     $('btnClearSavedAi').addEventListener('click', () => {
       if (state.savedAiScope === 'day' && state.selectedDate) {
+        state.savedAiDraws.filter((x) => x.date === state.selectedDate).forEach((x) => recordDeletedId(x.id));
         state.savedAiDraws = state.savedAiDraws.filter((x) => x.date !== state.selectedDate);
         showToast(`Tirages IA du ${formatFrDate(state.selectedDate)} effacés.`);
       } else {
+        state.savedAiDraws.forEach((x) => recordDeletedId(x.id));
         state.savedAiDraws = [];
         showToast('Tous les tirages IA enregistrés ont été effacés.');
       }
       saveAiDrawsStorage();
       renderCalendar();
       renderSavedAiDraws();
+      markPendingSync();
     });
 
     $('btnToggleManualGrid').addEventListener('click', () => {
@@ -782,7 +981,7 @@
 
     $('btnUseDayPicksInAi').addEventListener('click', () => {
       const key = getActiveDayKey();
-      const picks = Engine.sanitizeNumbers(state.dayPicks[key] || []);
+      const picks = getDayPicksNumbers(key);
       if (picks.length === 0) {
         showToast('Choisissez d’abord des boules pour ce jour via la Grille 1–90.');
         return;
@@ -793,8 +992,7 @@
 
     $('btnClearDayPicks').addEventListener('click', () => {
       const key = getActiveDayKey();
-      delete state.dayPicks[key];
-      saveDayPicks();
+      setDayPicksNumbers(key, []);
       renderManualDayPicks();
       showToast('Sélection du jour effacée.');
     });
@@ -858,12 +1056,14 @@
         slot: $('drawSlot').value,
         numbers: nums,
         bonus,
+        createdAt: new Date().toISOString(),
         isDemo: false
       });
       saveDraws();
       $('drawNumbers').value = '';
       $('drawBonus').value = '';
       refreshAllViews();
+      markPendingSync();
       showToast('Tirage ajouté à la base locale !');
     });
 
@@ -878,6 +1078,7 @@
       saveDraws();
       $('importTextArea').value = '';
       refreshAllViews();
+      markPendingSync();
       showToast(`${parsed.length} tirage(s) importé(s) avec succès !`);
     });
 
@@ -950,6 +1151,86 @@
       refreshAllViews();
       showToast('Historique vidé. Vous pouvez saisir vos vrais tirages LONATO.');
     });
+
+    // Synchronisation & Sauvegarde complète
+    $('syncStatusBadge').addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+      const syncBtn = document.querySelector('.nav-btn[data-tab="sync"]');
+      if (syncBtn) syncBtn.classList.add('active');
+      $('tab-sync').classList.add('active');
+    });
+
+    $('btnSyncConnect').addEventListener('click', () => {
+      const token = $('syncTokenInput').value.trim();
+      const gistId = $('syncGistIdInput').value.trim();
+      if (!token) {
+        showToast('Collez votre jeton GitHub (scope gist) avant de connecter.');
+        return;
+      }
+      state.syncCfg.token = token;
+      state.syncCfg.gistId = gistId;
+      saveSyncCfg();
+      runSync(true);
+    });
+
+    $('btnSyncNow').addEventListener('click', () => {
+      const token = $('syncTokenInput').value.trim();
+      if (token && token !== state.syncCfg.token) {
+        state.syncCfg.token = token;
+        saveSyncCfg();
+      }
+      runSync(true);
+    });
+
+    $('btnSyncDisconnect').addEventListener('click', () => {
+      state.syncCfg = { token: '', gistId: '', lastSyncAt: null, pending: false };
+      saveSyncCfg();
+      $('syncTokenInput').value = '';
+      $('syncGistIdInput').value = '';
+      renderSyncStatus();
+      showToast('Synchronisation GitHub déconnectée sur cet appareil.');
+    });
+
+    $('btnBackupExportAll').addEventListener('click', () => {
+      const payload = buildSyncPayload();
+      downloadFile(
+        `lonato-ia-sauvegarde-${toLocalYmd(new Date())}.json`,
+        JSON.stringify(payload, null, 2),
+        'application/json'
+      );
+      showToast('Sauvegarde complète exportée !');
+    });
+
+    $('backupImportAllInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const incoming = JSON.parse(String(reader.result || '{}'));
+          const merged = Engine.mergeSyncPayloads(buildSyncPayload(), incoming);
+          applyMergedPayload(merged);
+          markPendingSync();
+          showToast('Sauvegarde fusionnée avec succès !');
+        } catch {
+          showToast('Fichier de sauvegarde JSON invalide.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    window.addEventListener('online', () => {
+      renderSyncStatus();
+      if (state.syncCfg.token) {
+        runSync(false);
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      renderSyncStatus();
+    });
   }
 
   function init() {
@@ -959,6 +1240,17 @@
     syncGeneratorControls();
     bindEvents();
     refreshAllViews();
+
+    if (state.syncCfg.token) {
+      $('syncTokenInput').value = state.syncCfg.token;
+    }
+    if (state.syncCfg.gistId) {
+      $('syncGistIdInput').value = state.syncCfg.gistId;
+    }
+    renderSyncStatus();
+    if (state.syncCfg.token && navigator.onLine) {
+      runSync(false);
+    }
 
     const savedKey = localStorage.getItem(STORAGE_API_KEY);
     if (savedKey) {

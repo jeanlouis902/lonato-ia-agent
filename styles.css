@@ -1006,6 +1006,33 @@ input[type="range"] {
   color: #6ee7b7;
 }
 
+.topbar-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+button.status-pill {
+  cursor: pointer;
+}
+
+.status-pill.is-pending {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.sync-steps {
+  margin: 0.45rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.84rem;
+  color: #d6e6de;
+}
+
+.sync-steps a {
+  color: var(--info);
+}
+
 .saved-ai-list {
   display: flex;
   flex-direction: column;

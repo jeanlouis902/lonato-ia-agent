@@ -23,6 +23,7 @@
         </div>
       </div>
       <div class="topbar-status">
+        <button type="button" id="syncStatusBadge" class="status-pill" title="Ouvrir la synchronisation">☁️ Synchro locale</button>
         <span id="dbStatusBadge" class="status-pill">Chargement…</span>
       </div>
     </header>
@@ -35,6 +36,7 @@
       <button class="nav-btn active" data-tab="generator">🎯 Générateur IA</button>
       <button class="nav-btn" data-tab="chat">🤖 Agent Chat</button>
       <button class="nav-btn" data-tab="history">🗂️ Historique</button>
+      <button class="nav-btn" data-tab="sync">☁️ Synchro</button>
     </nav>
 
     <main class="main-content">
@@ -309,6 +311,67 @@
           </div>
         </div>
       </section>
+
+      <!-- ONGLET 4 : SYNCHRONISATION & SAUVEGARDE -->
+      <section id="tab-sync" class="tab-panel">
+        <div class="grid-2col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Synchronisation PC ↔ Téléphone (GitHub privé)</h2>
+              <span id="syncNetBadge" class="chip">En ligne</span>
+            </div>
+            <p class="field-hint">
+              Quand vous tirez des boules hors-ligne sur votre téléphone, tout est gardé en mémoire sur le téléphone puis fusionné automatiquement avec votre PC dès que la connexion internet revient (via un <strong>Gist privé</strong> sur votre compte GitHub).
+            </p>
+
+            <div class="subcard" style="margin-top:0.85rem;">
+              <strong>Comment connecter en 1 minute :</strong>
+              <ol class="sync-steps">
+                <li>Ouvrez <a href="https://github.com/settings/tokens/new?scopes=gist&description=LONATO-IA-Sync" target="_blank" rel="noopener">GitHub → Créer un jeton (scope <code>gist</code>)</a>, cochez uniquement <strong><code>gist</code></strong> puis cliquez sur <em>Generate token</em>.</li>
+                <li>Collez ce même jeton ci-dessous sur votre <strong>PC</strong> et sur votre <strong>téléphone</strong> (le Gist privé est créé sur le 1er appareil et retrouvé automatiquement sur le 2e).</li>
+              </ol>
+            </div>
+
+            <div class="form-grid" style="margin-top:0.85rem;">
+              <div class="form-group full-width">
+                <label for="syncTokenInput">Jeton GitHub personnel (scope <code>gist</code>)</label>
+                <input type="password" id="syncTokenInput" placeholder="ghp_... ou github_pat_..." autocomplete="off" />
+              </div>
+              <div class="form-group full-width">
+                <label for="syncGistIdInput">ID du Gist privé (optionnel — détecté automatiquement)</label>
+                <input type="text" id="syncGistIdInput" placeholder="Laissez vide au premier branchement" />
+              </div>
+            </div>
+
+            <div class="actions-row">
+              <button type="button" id="btnSyncConnect" class="btn btn-primary">🔗 Connecter &amp; Synchroniser</button>
+              <button type="button" id="btnSyncNow" class="btn btn-secondary">🔄 Synchroniser maintenant</button>
+              <button type="button" id="btnSyncDisconnect" class="btn btn-danger-ghost btn-sm">🔌 Déconnecter</button>
+            </div>
+
+            <div id="syncDetailBox" class="verify-banner" style="margin-top:0.9rem;">
+              Synchro GitHub non configurée. Vos tirages restent sauvegardés localement sur cet appareil.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Sauvegarde complète en fichier (.json)</h2>
+            </div>
+            <p class="field-hint">
+              Vous pouvez aussi à tout moment sauvegarder ou transférer manuellement l’ensemble de vos données (tirages IA du calendrier, boules choisies par jour et tirages officiels ajoutés) sans compte ni connexion internet.
+            </p>
+            <div class="actions-row" style="margin-top:1rem;">
+              <button type="button" id="btnBackupExportAll" class="btn btn-secondary">💾 Exporter toute ma sauvegarde (.json)</button>
+              <label class="btn btn-ghost file-btn">
+                📂 Importer / Fusionner (.json)
+                <input type="file" id="backupImportAllInput" accept=".json" hidden />
+              </label>
+            </div>
+            <div id="syncSummaryStats" class="subcard" style="margin-top:1rem;"></div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -316,6 +379,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {

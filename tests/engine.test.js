@@ -128,3 +128,41 @@ test('OFFICIAL_DRAWS contient 839 tirages (Cash + Boom + Benz + Detente) et pars
   assert.equal(sunday.slots.length, 1);
   assert.equal(sunday.slots[0].slot, '16h00');
 });
+
+test('mergeSyncPayloads fusionne sans perte les tirages hors-ligne PC et telephone', () => {
+  const local = {
+    savedAiDraws: [
+      { id: 'tel-1', date: '2026-12-03', createdAt: '2026-12-03T10:00:00.000Z', numbers: [5, 12] },
+      { id: 'del-me', date: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', numbers: [1, 2] }
+    ],
+    dayPicks: {
+      '2': { numbers: [7, 42], updatedAt: '2026-12-03T11:00:00.000Z' }
+    },
+    userDraws: [
+      { id: 'u-1', date: '2026-12-02', game: 'Loto Benz', numbers: [10, 20, 30, 40, 50] }
+    ],
+    deletedIds: {}
+  };
+
+  const remote = {
+    savedAiDraws: [
+      { id: 'pc-1', date: '2026-12-03', createdAt: '2026-12-03T12:00:00.000Z', numbers: [33, 77] }
+    ],
+    dayPicks: {
+      '2': { numbers: [9], updatedAt: '2026-12-02T09:00:00.000Z' },
+      '4': { numbers: [18, 64], updatedAt: '2026-12-03T08:00:00.000Z' }
+    },
+    userDraws: [
+      { id: 'u-2', date: '2026-12-03', game: 'Loto Super', numbers: [2, 14, 28, 55, 89] }
+    ],
+    deletedIds: {
+      'del-me': '2026-12-03T09:00:00.000Z'
+    }
+  };
+
+  const merged = Engine.mergeSyncPayloads(local, remote);
+  assert.deepEqual(merged.savedAiDraws.map((x) => x.id), ['pc-1', 'tel-1']);
+  assert.deepEqual(merged.dayPicks['2'].numbers, [7, 42]);
+  assert.deepEqual(merged.dayPicks['4'].numbers, [18, 64]);
+  assert.equal(merged.userDraws.length, 2);
+});
