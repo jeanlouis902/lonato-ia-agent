@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lonato-ia-v11';
+const CACHE_NAME = 'lonato-ia-v12';
 const ASSETS = [
   './',
   './index.html',

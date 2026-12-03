@@ -5,7 +5,7 @@
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
-  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v5';
+  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v6';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_SAVED_AI = 'lonato_ia_saved_ai_draws_v1';
   const STORAGE_DELETED_IDS = 'lonato_ia_deleted_ids_v1';
@@ -853,7 +853,9 @@
           ? '<span class="chip" style="border-color:rgba(245,158,11,.45);color:#fcd34d;">Démo</span>'
           : '<span class="chip">Officiel</span>';
         const numLabel = d.drawNumber ? ` · Tirage N° ${escapeHtml(d.drawNumber)}` : '';
-        const bonus = d.bonus ? `<span class="muted">Bonus : <strong>${d.bonus}</strong></span>` : '';
+        const bonusText = Array.isArray(d.bonusNumbers) && d.bonusNumbers.length > 0
+          ? `<span class="muted">Bonus : <strong>${d.bonusNumbers.join(' - ')}</strong></span>`
+          : (d.bonus ? `<span class="muted">Bonus : <strong>${d.bonus}</strong></span>` : '');
         const secondRow = Array.isArray(d.secondNumbers) && d.secondNumbers.length > 0
           ? `<div class="muted" style="font-size:0.74rem;margin-top:0.2rem;">Double Chance :</div>${renderBallsHtml(d.secondNumbers, { small: true })}`
           : '';
@@ -865,7 +867,7 @@
             </div>
             ${renderBallsHtml(d.numbers, { small: true })}
             ${secondRow}
-            ${bonus}
+            ${bonusText}
           </div>
         `;
       })
