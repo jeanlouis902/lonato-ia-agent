@@ -98,13 +98,14 @@ test('filtrage par jour de la semaine fonctionne dans computeStatistics, generat
   assert.equal(chatTue.selection.game, 'Loto Cash');
 });
 
-test('OFFICIAL_DRAWS contient 1303 tirages (Cash + Boom + Benz + Detente + Kadoo) et parseImportedDraws gere le format WhatsApp', () => {
-  assert.equal(Data.OFFICIAL_DRAWS.length, 1303);
+test('OFFICIAL_DRAWS contient 1480 tirages (Cash + Boom + Benz + Detente + Kadoo + King) et parseImportedDraws gere le format WhatsApp', () => {
+  assert.equal(Data.OFFICIAL_DRAWS.length, 1480);
   assert.equal(Data.OFFICIAL_DRAWS[0].drawNumber, 179);
   assert.deepEqual(Data.OFFICIAL_DRAWS[0].numbers, [61, 40, 89, 34, 22]);
   assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-benz-1871' && d.date === '2026-11-25'));
   assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-detente-17' && d.secondNumbers.length === 5));
   assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-kadoo-935' && d.date === '2026-11-20'));
+  assert.ok(Data.OFFICIAL_DRAWS.some((d) => d.id === 'off-king-177' && d.date === '2026-11-20'));
 
   const detenteStats = Engine.computeStatistics(Data.OFFICIAL_DRAWS, 'Loto Détente');
   assert.equal(detenteStats.totalDraws, 17);

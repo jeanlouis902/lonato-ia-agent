@@ -5,7 +5,7 @@
   const Engine = window.LonatoEngine;
 
   const STORAGE_DRAWS = 'lonato_ia_draws_v1';
-  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v6';
+  const STORAGE_SEEDED_OFFICIAL = 'lonato_ia_seeded_official_v7';
   const STORAGE_DAY_PICKS = 'lonato_ia_day_picks_v1';
   const STORAGE_SAVED_AI = 'lonato_ia_saved_ai_draws_v1';
   const STORAGE_DELETED_IDS = 'lonato_ia_deleted_ids_v1';
